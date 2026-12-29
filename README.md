@@ -7,7 +7,7 @@ Developed using [OpenCode](https://opencode.ai/) with [DeepSeek](https://www.dee
 ## Features
 
 - **Dark & light mode** — auto-detects OS preference, manual 3-click override on the splash page
-- **KaTeX math rendering** — self-hosted, `$...$` inline + `$$...$$` display
+- **KaTeX math rendering** — self-hosted, with inline math and horizontal scrolling for wide display equations
 - **Multilingual** — EN, CN, JA with automatic language buttons
 - **Expandable blocks** — collapsible content for paper abstracts, course details
 - **Syntax highlighting** — VSCode-style `dark-plus` theme (Giallo)
@@ -19,16 +19,21 @@ Developed using [OpenCode](https://opencode.ai/) with [DeepSeek](https://www.dee
 
 ### Prerequisites
 
-Install [Zola](https://getzola.org) **0.23.6**, the version used by this template and CI:
+Use [Zola](https://getzola.org) **0.23.6**, the version used by this template and CI. This version uses Tera 2 components.
 
 ```bash
 brew install zola      # macOS
+zola --version         # Check the installed version before building
 ```
+
+Check `zola --version`. To match CI, download the appropriate archive from the [Zola 0.23.6 release](https://github.com/getzola/zola/releases/tag/v0.23.6), extract it, and use that `zola` executable. On macOS, choose `aarch64-apple-darwin` for Apple Silicon or `x86_64-apple-darwin` for Intel. You can run it by its full path, such as `/path/to/zola serve`; when running the regression suites, place its directory first in `PATH` so they use the same version.
 
 ### Clone and Run
 
+Clone the released template from the `main` branch.
+
 ```bash
-git clone https://github.com/shen-zhefeng/shen-zhefeng.github.io.git my-site
+git clone --branch main https://github.com/shen-zhefeng/shen-zhefeng.github.io.git my-site
 cd my-site
 zola serve             # preview at http://127.0.0.1:1111
 ```
@@ -70,7 +75,9 @@ sam_menu = [
 - `text` is the label to use when no translation is configured.
 - `translation_key` is optional. Keep this stable when editing a label, and edit its wording in the English `[translations]`, Chinese `[languages.cn.translations]`, and Japanese `[languages.ja.translations]` groups. A missing key falls back to `text`.
 - `page` is an optional path relative to `content/`, using the English filename. It lets the menu follow the reader's language when a translation exists; otherwise the English page is used. Use a section's `_index.md` filename for a section.
-- `link` supplies a fallback address and is used for PDFs and external websites. Root-relative site links also work when `base_url` includes a subdirectory.
+- Use `link` alone for PDFs and external websites. The menu automatically adds the deployment subdirectory to a path such as `/sample.pdf`. If you also specify `page`, that file must exist and be published for production builds.
+
+To put your name on the homepage and bottom menu, change `menu_name` in the three translation groups. Keep `translation_key = "menu_name"` in the menu entry. The navigation tests have their own sample names, so you can personalize these labels freely.
 
 For a label that stays the same in every language, add an entry such as `{ text = "Publications", page = "research.md", link = "/research" }`. No new translation key is required.
 
@@ -99,7 +106,7 @@ lang_links = [{ code = "cn" }]                    # Only CN button, default text
 # lang_links = [{ code = "cn" }, { code = "ja" }] # CN + JA, both defaults
 ```
 
-Without a `path`, an entry links to an existing translation and is omitted if that translation is missing. Add `path = "/custom-address/"` to supply a destination explicitly, and check that the address exists. Custom entries are used in the supplied order, so avoid listing the current language.
+Without a `path`, an entry links to an existing translation and is omitted if that translation is missing. An explicit `path` is used as supplied. For a page on another site, use its full address, such as `path = "https://example.edu/about/"`. For a translation on this site, omit `path` so it follows the deployment folder automatically. Custom entries appear in the supplied order, so avoid listing the current language.
 
 Customize language button text in the existing `[translations]`, `[languages.cn.translations]`, and `[languages.ja.translations]` groups:
 
@@ -112,7 +119,12 @@ lang_ja = "日本語"
 
 ### Teaching Toggle
 
-Set `hide_teaching = true` in `[extra]` to hide Teaching from navigation. To also exclude its pages from the build (URLs return 404), add `draft = true` to the frontmatter of `content/teaching.md`, `content/teaching/_index.cn.md`, and each course page in `content/teaching/`. Keep the English `content/teaching/_index.md` non-draft: it only groups the courses and has `render = false`. This keeps the structural parent available while the individual course pages are excluded. Reverse the draft flags and menu setting to restore teaching.
+1. To hide Teaching from the menus, set `hide_teaching = true` in `[extra]` in `config.toml`. Readers with a direct link can still visit the pages.
+2. To exclude the pages from production too, add `draft = true` directly below the opening `+++` in `content/teaching.md`, `content/teaching/_index.cn.md`, and each course page. Keep `content/teaching/_index.md` unchanged. It groups courses and already has `render = false`.
+
+Both settings work with `./test.sh`. You can still preview drafted pages with `zola serve --drafts`. To restore them, remove the draft flags and set `hide_teaching = false`.
+
+The Chinese Teaching menu leads to the English landing page until you add `content/teaching.cn.md`. The organizational section `content/teaching/_index.cn.md` has `render = false` and `hidden = true` so it cannot produce an empty page or menu entry. Keep these settings when adding the translated landing page.
 
 ### Light and Dark Mode
 
@@ -156,7 +168,7 @@ update_time = true                 # Show the date the site was built
 text = { en = "Under construction.", cn = "网站建设中。", ja = "サイト準備中。" }
 ```
 
-The `text` table is the current setting. Edit its English (`en`), Chinese (`cn`), and Japanese (`ja`) messages in `config.toml` to change the footer. If a page's language is missing from the table, the English text is used. Replace the whole `text` line with `text = ""` to remove the message, or with `text = "Your message"` to show the same text in every language. The date is the build date, not the date you last edited a page.
+The `text` table is the current setting. Edit its English (`en`), Chinese (`cn`), and Japanese (`ja`) messages in `config.toml` to change the footer. If a page's language is missing from the table, the English text is used. Replace the whole `text` line with `text = ""` to remove the message, or with `text = "Your message"` to show the same text in every language. The date shows when Zola built the site.
 
 ## Customizing the Appearance
 
@@ -171,34 +183,38 @@ Choose the file for the part of the page you want to change:
 | `_mixins.sass` | Shared style helpers used by several parts of the site |
 | `_base.sass` | Browser defaults, the page body, basic text, links, buttons, and horizontal rules |
 | `_layout.sass` | Content widths, the homepage, titles, menus, language links, the footer, and alignment helpers |
-| `_content.sass` | Markdown content: paragraphs, quotes, tables, code and syntax highlighting, images, galleries, and tags |
+| `_content.sass` | Paragraphs, quotes, display equations, tables, code and syntax highlighting, images, and galleries |
 | `_disclosures.sass` | Expandable blocks, floating inline notes, toggles, native details, and their spacing in lists |
 | `fonts.scss` | The bundled Didact Gothic font file and its loading behavior |
 
 For example, change the content column width in `_layout.sass`, table cell spacing in `_content.sass`, or expandable button styling in `_disclosures.sass`. To choose the existing light/dark options, use `config.toml` as described above; edit `_theme.sass` when you want to change the actual colors or shared font settings.
 
-Page titles use 32px Didact Gothic Regular. Markdown headings step down from `#` to `####` at 28px, 24px, 20px, and 18px, also in regular weight. For example, write `# Main section`, then `## Subsection`, `### Smaller heading`, and `#### Smallest heading` on separate lines. Bulleted and numbered lists use 16px at the first level, 15px at the second, and 14px from the third level onward. Nesting changes their size, not their color or opacity, so links stay readable.
+The page title supplies the main heading (`h1`) at 32px in Didact Gothic Regular. On a new page start the body with `## Main section`, then use `### Subsection`. Existing pages starting with `#` also work. The template places those headings one level below the title and preserves their anchor links. The original Markdown sizes for `#` through `####` remain 28px, 24px, 20px and 18px.
+
+Bulleted and numbered lists use 16px at the first level, 15px at the second, and 14px from the third level onward. Text and links stay readable in nested lists.
 
 All heading levels have 16px of space above and below, controlled in `_base.sass` and `_content.sass`. Horizontal rules have 8px above and below, set by the `skinny-hr` helper in `_mixins.sass`. These spaces add together when a heading follows a rule. The language links and content area have no extra gap between them beyond line spacing and the rule's top margin.
 
-The `.sass` files use indentation to group rules, so preserve the surrounding indentation when editing. Comments explain which visual element each section affects, and rules for small screens stay beside the feature they adjust. Keep the import order in `style.sass`: shared settings and helpers come first, followed by basic styles, content, layout, and disclosures. Layout follows content so alignment helpers still take precedence when used on a row of tags. Changing this order can change which style takes precedence.
+The `.sass` files use indentation to group rules, so preserve the surrounding indentation when editing. Comments explain which visual element each section affects, and rules for small screens stay beside the feature they adjust. Keep the import order in `style.sass`. Shared settings and helpers come first, followed by basic styles, content, layout, and disclosures. Changing this order can change which style takes precedence.
 
 Run `zola serve --drafts` while editing to preview your changes, including the examples at `/test/`. Edit the source files in `sass/`; generated files in `public/` are replaced during a build. Check both themes and a narrow browser window after changing styles.
 
 ## Content Pages
 
-The main content files are Markdown files in `content/`:
+Edit these Markdown files in `content/` to customize the site.
 
 | File | Purpose |
 |---|---|
-| `about.md`, `about.cn.md`, `about.ja.md` | Starter About pages; replace the template description with your bio, contact details, and links |
-| `research.md`, `research.cn.md`, `research.ja.md` | Example research interests and publications with expandable abstracts in EN/CN/JA |
-| `teaching.md` | Example course schedule and office hours |
+| `about.md`, `about.cn.md`, `about.ja.md` | Replace the template introduction with your bio, contact details, and links |
+| `research.md`, `research.cn.md`, `research.ja.md` | Research interests and publications with expandable abstracts in EN/CN/JA |
+| `teaching.md` | Course schedule, office hours |
 | `teaching/_index.md` | Groups course pages into a section; `render = false` keeps the landing page in `teaching.md` |
-| `teaching/_index.cn.md` | Chinese section metadata for Teaching |
+| `teaching/_index.cn.md` | Non-rendered Chinese section for organizing courses |
 | `more.md` | Template feature reference |
 
-There are no root `_index.md`, `_index.cn.md`, or `_index.ja.md` files in this template. Zola still generates the English, Chinese, and Japanese homepages from `config.toml`. Create a root `_index` file only if that language's homepage needs its own frontmatter or content. To add a CV page, create `content/cv.md`; the supplied CV menu item currently links to `static/sample.pdf`.
+Zola creates the three homepages from `config.toml` without any root `_index` files. To put an introduction above the menu, add `content/_index.md` with frontmatter and a short paragraph. Use `_index.cn.md` or `_index.ja.md` for the other languages. In a rendered section such as `content/talks/_index.md`, the introduction appears before the list of pages. Menu-only homepages skip the math and reading scripts.
+
+For your CV, put a file such as `cv.pdf` in `static/` and change the CV menu link to `/cv.pdf`. Match the capitalization exactly. You can also create a page called `content/cv.md` and set `page = "cv.md"` in the menu entry. The supplied examples also use `static/sample.pdf`, so keep that file until you replace their links.
 
 Reference pages:
 
@@ -218,14 +234,20 @@ Write **bold**, *italic*, or `inline code`.
 
 - [Research page](@/research.md)
 - [External website](https://example.com)
-- [Download a PDF](/sample.pdf)
+- <a href="{{ get_url(path='sample.pdf') }}">Download a PDF</a>
 
 ---
 
 The three dashes above create a horizontal rule.
 ```
 
-The `+++` lines enclose the page settings, called *frontmatter*. The remaining text is Markdown. Use `@/` links for other content files so Zola can check the destination; put downloadable files in `static/`. Add the new page to `sam_menu` if you want it in navigation. Use `draft = true` in frontmatter while a page is unfinished.
+The `+++` lines enclose the page settings, called *frontmatter*. The remaining text is Markdown. Use `draft = true` in frontmatter while a page is unfinished. When you publish the page, you can add it to `sam_menu`.
+
+Use `@/` links for other content files so Zola can check the destination. For downloads, give [Zola's `get_url` function](https://www.getzola.org/documentation/templates/overview/#get-url) the path inside `static/`. For example, with `base_url = "https://example.edu/people/lee/"`, the download above links to `https://example.edu/people/lee/sample.pdf`. For older pages the template also resolves standard Markdown links beginning with a single slash inside the site folder.
+
+Older Markdown links such as `[CV](/sample.pdf)` also stay inside the site’s deployment folder. For a link to another site, include the full address, such as `https://example.edu/cv.pdf`.
+
+On ordinary pages, use the HTML link shown above. Zola can treat a generated URL in a Markdown link as an external site and try to fetch the file before you publish it.
 
 Leave a blank line between paragraphs, including inside expandable blocks. For multiple paragraphs in a blockquote, put a line containing just `>` between them. Nested lists and language links stay readable without progressively fading; links inside styled details and blockquotes use colors suited to their backgrounds.
 
@@ -254,12 +276,14 @@ Markdown pages are now also templates. To display component syntax literally, wr
 ### Expandable (block toggle)
 
 ```markdown
-{% <expandable id="shortcode-expandable-1" trigger="Click to show abstract"> %}
+{% <expandable id="shortcode-expandable-2" trigger="Click to show abstract"> %}
 Hidden content with **Markdown**.
 {% </expandable> %}
 ```
 
 Parameters: `id` (required, unique on the page), `trigger` (required), `header` (line above trigger), `underline` (false = no underline).
+
+Click the trigger or ordinary text to close an abstract. You can select text, follow a link, scroll a wide example or open a nested proof without closing the outer abstract. Closing an abstract dismisses any floating note attached to it.
 
 ### Native `<details>`
 
@@ -280,7 +304,7 @@ Keep blank lines around the Markdown body. For a themed border and content backg
 Text with {% <inline_expandable id="shortcode-inline-expandable-1" trigger="note"> %} extra info. {% </inline_expandable> %}
 ```
 
-The note supports Markdown, including emphasis, links, paragraphs, and lists. The trigger stays in the surrounding sentence; the note opens above the page content. Click the trigger or note content to close it, or press Escape. For content that should expand in the page layout, use `expandable` or native `<details>`.
+The note supports Markdown, including emphasis, links, paragraphs and lists. The trigger stays in the surrounding sentence and the note opens above the page content. Click its trigger or plain text to close it. Escape closes the innermost note and returns focus to its trigger. For content that should expand in the page layout, use `expandable` or native `<details>`.
 
 ### Toggle an existing block
 
@@ -298,14 +322,23 @@ The `id` must match the target block and be unique on that page. Several trigger
 
 ## Math (KaTeX)
 
+Use `$...$` for a formula inside a sentence. For a longer equation, put `$$...$$` in its own paragraph with a blank line on each side. Write `\_` for a subscript so Markdown leaves it for KaTeX.
+
 ```markdown
-$\GL\_n(\mathbb{A}\_\mathbb{Q})$     # inline — escape _ as \_
-$$\zeta(s) = \sum 1/n^s$$           # display
+For $\Re(s)>1$, the Euler product converges absolutely.
+
+$$\zeta(s)=\sum\_{n=1}^{\infty}\frac{1}{n^s}=\prod\_{p\ \mathrm{prime}}\left(1-\frac{1}{p^s}\right)^{-1}$$
 ```
 
-Custom macros (e.g., `\GL`) defined in `templates/index.html`.
+Wide display equations scroll sideways at their normal font size. Swipe across the equation on a phone or scroll horizontally with a trackpad. With a keyboard, press **Tab** until an outline appears around the equation, then use **←** and **→** to read it. Press **Tab** again to move on. The surrounding page stays in place.
+
+Only visible equations that are wider than their available space add a Tab stop. If you widen the window until an equation fits, the extra stop disappears. Inline math stays in the sentence. Scrolling or clicking a wide equation inside an abstract keeps it open. Press **Escape** to dismiss a floating note.
+
+The same Markdown works inside lists, quotations, expandable abstracts and floating notes. No extra wrapper is needed. Custom macros such as `\GL` in `$\GL\_n(\mathbb{A}\_\mathbb{Q})$` are defined in `templates/_content-assets.html`. Look for the `macros` setting inside `renderMathInElement`.
 
 ## Development
+
+**Rollback policy.** Only revisions built with Zola 0.23.6 are supported. [Check the target commit](ZOLA-MIGRATION.md#rollback) before restoring files.
 
 ```bash
 zola serve           # live preview (http://127.0.0.1:1111)
@@ -314,9 +347,11 @@ zola check           # check internal and external links (requires network)
 ./test.sh            # production/draft builds, regression tests, and links
 ```
 
-The smoke test uses Zola and Python 3 (`python3`); CI runs it with Zola 0.23.6. It builds the production site in `public/`, compiles drafts in a separate temporary directory, and checks that the hidden `/test/` reference page is absent from production and present in the draft build. Temporary drafts are removed even if a check fails. All Python regression suites named `tests/test_*.py` run automatically, followed by the internal/external link check. Only publish `public/` after the entire script succeeds.
+The smoke test requires Zola 0.23.6 and Python 3 (`python3`). It builds the production site in `public/`, compiles drafts in a separate temporary directory, and checks that the hidden `/test/` reference page is absent from production and present in the draft build. Temporary drafts are removed even if a check fails. All Python regression suites named `tests/test_*.py` run automatically, followed by the internal/external link check. Only publish `public/` after the entire script succeeds.
 
-The regression suites check generated navigation and appearance settings, including all four `always_dark`/`triple_click` combinations. They also check that the smoke script rejects missing pages, drafts in production, and failing tests, and cleans up temporary drafts after failures.
+The navigation tests build temporary pages with their own menu labels and translations. The smoke test checks the actual Teaching landing page against its draft setting when the source file exists. Other checks cover the four `always_dark`/`triple_click` combinations, unique disclosure controls, sitemap destinations and sample downloads under a deployment subdirectory, missing pages, drafts in production, failing tests, and cleanup after failures.
+
+The script checks your actual production files and a separate draft preview built under a sample university folder. It checks local links, downloads, images, scripts, fragments, unique IDs, control targets and sitemap destinations. A missing CV stops the build before deployment. An error names the referring HTML page and the file or target to fix. For a local recheck after `zola build`, run `python3 tests/check_output.py public`. The checker reads the site address from the generated `robots.txt`.
 
 For an offline internal-link check, use `zola check --skip-external-links`. This does not replace the full network-enabled check before merging. A connection failure in a restricted environment does not by itself mean the remote page is broken.
 
@@ -324,11 +359,15 @@ The valid Codex destination at `https://openai.com/codex/` returns HTTP 403 to G
 
 The CI workflow (`.github/workflows/actions.yml`) runs this same script in a **validation job** with read-only repository permission. Zola is installed on the runner at version 0.23.6, with its download verified against a recorded SHA-256 checksum. The validated `public/` directory is saved as an artifact (a downloadable bundle of build output), retained for one day.
 
-A separate **deployment job** runs only after validation succeeds, and only for pushes to `main` or manual workflow runs on `main`. It downloads the validated production artifact and uses `peaceiris/actions-gh-pages` to publish it to `gh-pages`, without rebuilding. Only this job has permission to write repository contents. GitHub Pages should remain configured to **Deploy from a branch → gh-pages → /(root)**. PRs to `main` and manual runs on other branches validate only; pushes to `dev` do not trigger the workflow. New runs cancel older runs for the same branch to avoid overlapping deployments; PR runs are kept separate from `main`.
+A separate **deployment job** runs only after validation succeeds, and only for pushes to `main` or manual workflow runs on `main`. It downloads the validated production artifact and uses `peaceiris/actions-gh-pages` to publish it to `gh-pages`, without rebuilding. Only this job has permission to write repository contents. GitHub Pages should remain configured to **Deploy from a branch → gh-pages → /(root)**. Pull requests to `main` and manual runs on other branches validate only. New runs cancel older runs for the same branch to avoid overlapping deployments. Pull request runs are kept separate from `main`.
 
 Every action is pinned to a full commit SHA, with its release version in a nearby comment. When updating an action, verify the new commit against its official repository and update both the SHA and version comment. When updating Zola, update both `ZOLA_VERSION` and the Linux archive's `ZOLA_SHA256` in the workflow, then run the smoke test before publishing.
 
 After changing templates, components, or styles, also check the browser: mouse and keyboard operation, a narrow or short window, both light and dark mode, and translated pages. The Test page includes long notes and shared toggle targets for these checks. Verify that separate paragraphs remain separate, language and nested-list links remain readable, and links in styled details and blockquotes stay visible at rest, on hover, and with keyboard focus. Scroll the wide tables to their last column using both a pointer and the keyboard; the page should not move sideways, and the long inline note should remain vertically scrollable.
+
+For display math, run `zola serve --drafts` and open [Wide display equations](http://127.0.0.1:1111/test/#wide-display-equations). At phone width, use Tab to reach the Euler product. Check that Tab skips the short equations above it. Use the arrow keys to reach the last factor and return to the first. Check that tall symbols remain visible and the page stays still. Repeat inside the collapsible section. Each wide equation and table should scroll independently. Close the section or widen the window and check that hidden or fitting items no longer take a Tab stop.
+
+On the same page, open [A proof inside an abstract](http://127.0.0.1:1111/test/#a-proof-inside-an-abstract). Try the proof, example, note and link with a mouse and keyboard. Select a few words to copy. The abstract should stay open until you click plain text or its trigger. Check that only wide code samples receive keyboard focus and that the arrow keys scroll the sample. In a screen reader's heading list, look for the page title followed by the sections. The site and language menus should be separate navigation landmarks.
 
 ## Modifications from Original zola-sam
 
@@ -338,7 +377,7 @@ Key changes:
 - Zola 0.22 Giallo syntax highlighting (`dark-plus` theme) with line number CSS
 - Sass grouped by visual responsibility, with a short import list and comments explaining where to customize each feature
 - KaTeX self-hosted with custom macros
-- 3 custom components (expandable, inline_expandable, toggle) plus native `<details>`
+- 3 disclosure components (expandable, inline_expandable, toggle) and native `<details>`
 - Multilingual support (EN/CN/JA) with auto language buttons and manual `lang_links` override
 - Teaching toggle (`hide_teaching`) to hide the Teaching section
 - Footer "Last updated:" date with i18n date format

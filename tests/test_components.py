@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -47,6 +48,12 @@ class Markup(HTMLParser):
         super().__init__()
         self.ids = []
         self.controls = []
+        self.deferred_scripts = []
+        self.mains = 0
+        self.nav_names = []
+        self.headings = []
+        self.title_text = []
+        self.box_clicks = {}
         self.parents = []
         self.inline_parent = None
         self.inline_labels = []
@@ -55,8 +62,18 @@ class Markup(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "main":
+            self.mains += 1
+        if tag == "nav":
+            self.nav_names.append(attrs.get("aria-label"))
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.headings.append(tag)
+        if tag == "script" and "defer" in attrs and attrs.get("src"):
+            self.deferred_scripts.append(attrs["src"])
         if attrs.get("id"):
             self.ids.append(attrs["id"])
+        if attrs.get("class") in ("expandable-content", "inline_expandable-content"):
+            self.box_clicks[attrs["id"]] = attrs.get("onclick", "")
         if attrs.get("aria-controls"):
             self.controls.append(attrs["aria-controls"])
         if attrs.get("class") == "inline_expandable-container":
@@ -67,6 +84,8 @@ class Markup(HTMLParser):
             self.parents.append(tag)
 
     def handle_data(self, data):
+        if "h1" in self.parents:
+            self.title_text.append(data)
         if "pre" in self.parents:
             self.pre_text.append(data)
 
@@ -113,21 +132,161 @@ class ComponentTests(unittest.TestCase):
                 self.assertNotIn("<em>literal</em>", source)
                 self.assertIn('href="https://example.test/subsite/research/"', source)
 
-    def test_taxonomies_date_and_missing_optional_metadata(self):
-        (self.site / "content/taxonomy-fixture.md").write_text(
-            '+++\ntitle = "Dated paper"\ndate = 2026-10-14\n'
-            '[taxonomies]\ntags = ["Number theory"]\nauthors = ["Example Author"]\n+++\nBody.\n')
+    def test_nested_proof_and_note_keep_their_own_controls(self):
+        # Both outer and floating boxes need the click event to distinguish
+        # text from an inner control. The draft page exercises the interaction.
+        (self.site / "content/nesting.md").write_text('''+++
+title = "Nested proofs"
++++
+{% <expandable id="outer" trigger="Abstract"> %}
+<details>
+<summary>Proof</summary>
+
+{{ <toggle text="Example" id="example" /> }}
+<div id="example" style="display: none;">Example.</div>
+
+</details>
+
+Open a {% <inline_expandable id="note" trigger="note"> %}
+[Read more](@/research.md).
+{% </inline_expandable> %} here.
+{% </expandable> %}
+''')
+        self.build()
+        source = (self.site / "public/nesting/index.html").read_text()
+        markup = Markup(source)
+        self.assertIn("<summary>Proof</summary>", source)
+        self.assertCountEqual(markup.controls, ["outer", "example", "note"])
+        self.assertTrue(set(markup.controls).issubset(markup.ids))
+        self.assertEqual(set(markup.box_clicks), {"outer", "note"})
+        for click in markup.box_clicks.values():
+            self.assertIn("event", click)
+
+    def test_titles_landmarks_and_markdown_heading_levels(self):
+        # A page title sits above the Markdown outline. Language links belong
+        # to their own menu, outside that title.
+        for suffix in ("", ".cn", ".ja"):
+            (self.site / "content" / ("outline" + suffix + ".md")).write_text(
+                '+++\ntitle = "Research"\n[extra]\nmultilingual = true\n+++\n'
+                '# Papers\n\n## Articles\n\n### Recent\n\n#### Preprints\n\n'
+                '##### Detail\n\n`<h1>Example</h1>`\n')
+        (self.site / "content/subheadings.md").write_text(
+            '+++\ntitle = "Talks"\n+++\n## Upcoming talks\n\n### May\n')
+        (self.site / "content/untitled.md").write_text('+++\n+++\nBody.\n')
+        self.build()
+        output = self.site / "public"
+        for path in output.rglob("*.html"):
+            with self.subTest(page=path.relative_to(output)):
+                markup = Markup(path.read_text())
+                self.assertEqual(markup.mains, 1)
+                self.assertEqual(markup.headings.count("h1"), 1)
+                self.assertTrue("".join(markup.title_text).strip())
+                self.assertTrue(markup.nav_names and all(markup.nav_names))
+                self.assertEqual(len(markup.nav_names), len(set(markup.nav_names)))
+        for language in ("", "cn", "ja"):
+            page = (output / language / "outline/index.html").read_text()
+            markup = Markup(page)
+            self.assertEqual("".join(markup.title_text).strip(), "Research")
+            self.assertEqual(markup.headings, ["h1", "h2", "h3", "h4", "h5", "h6"])
+            self.assertEqual(len(markup.nav_names), 2)
+            self.assertIn("papers", markup.ids)
+            self.assertIn("&lt;h1&gt;Example&lt;/h1&gt;", page)
+        talks = Markup((output / "subheadings/index.html").read_text())
+        self.assertEqual(talks.headings, ["h1", "h2", "h3"])
+        untitled = Markup((output / "untitled/index.html").read_text())
+        self.assertEqual("".join(untitled.title_text).strip(), "untitled")
+
+    def test_optional_home_and_section_introductions(self):
+        home = self.site / "content/_index.md"
+        home.write_text('+++\ntitle = "Overview"\n+++\n')
+        self.build()
+        output = self.site / "public"
+        menu = (output / "index.html").read_text()
+        self.assertNotIn("katex/", menu)
+        self.assertNotIn("js/content-scroll.js", menu)
+        home.write_text(home.read_text() + 'Introductory **math** $x^2$.\n')
+        section = self.site / "content/talks"
+        section.mkdir(exist_ok=True)
+        (section / "_index.md").write_text('+++\ntitle = "Talks"\n+++\nA **series**.\n')
+        (section / "first.md").write_text('+++\ntitle = "First talk"\n+++\nBody.\n')
+        self.build()
+        landing = (output / "index.html").read_text()
+        self.assertIn("Introductory <strong>math</strong>", landing)
+        self.assertIn("katex/contrib/auto-render.min.js", landing)
+        talks = (output / "talks/index.html").read_text()
+        self.assertLess(talks.index("A <strong>series</strong>"), talks.index("First talk"))
+
+    def test_legacy_markdown_links_keep_the_subdirectory(self):
+        (self.site / "content/older-links.md").write_text(
+            '+++\ntitle = "Older examples"\n+++\n# Documents\n\n'
+            '[Download](/papers/CV.pdf?edition=2#page=3) [Home](/) [About](/about) '
+            '[External](//example.org/file.pdf) [Section](#documents)\n\n'
+            '`<a href="/literal">`\n')
+        self.build()
+        source = (self.site / "public/older-links/index.html").read_text()
+        for path in ("papers/CV.pdf?edition=2#page=3", "", "about"):
+            self.assertIn('href="https://example.test/subsite/' + path + '"', source)
+        self.assertIn('href="//example.org/file.pdf"', source)
+        self.assertIn('href="https://example.test/subsite/older-links/#documents"', source)
+        self.assertIn('&lt;a href="/literal"&gt;', source)
+        self.assertNotIn('subsite/literal', source)
+
+    def test_scroll_script_loads_after_display_math(self):
+        # The scroll helper looks for display elements created by KaTeX.
+        for suffix in ("", ".cn", ".ja"):
+            (self.site / "content" / ("math-fixture" + suffix + ".md")).write_text(
+                '+++\ntitle = "Display math"\n+++\n$$x^2$$\n')
+        self.build()
+        output = self.site / "public"
+        base = "https://example.test/subsite/"
+        render = base + "katex/contrib/auto-render.min.js"
+        scroll = base + "js/content-scroll.js"
+        self.assertTrue((output / "js/content-scroll.js").is_file())
+        for language in ("", "cn", "ja"):
+            with self.subTest(language=language):
+                source = (output / language / "math-fixture/index.html").read_text()
+                scripts = Markup(source).deferred_scripts
+                self.assertEqual(scripts.count(scroll), 1)
+                self.assertIn(render, scripts)
+                self.assertLess(scripts.index(render), scripts.index(scroll))
+
+    def test_wide_math_and_code_stay_inside_the_column(self):
+        # KaTeX creates the display elements in the browser. Check the rules
+        # shipped by Zola here, then check actual scrolling in the draft preview.
+        self.build()
+        css = (self.site / "public/style.css").read_text()
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        rules = {}
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            declarations = {key.strip(): value.strip()
+                            for key, value in re.findall(r"([^:;]+):([^;]+)", body)}
+            for selector in selectors.split(","):
+                name = " ".join(selector.replace(">", " > ").split())
+                rules.setdefault(name, {}).update(declarations)
+
+        # A wide display can otherwise stretch its containing flex item.
+        for tag in ("p", "ol", "ul", "details"):
+            selector = "#content > " + tag
+            self.assertEqual(rules.get(selector, {}).get("max-width"), "100%", selector)
+        # Older pages contain long file paths. Wrap inline snippets only.
+        self.assertEqual(rules.get("#content code:not(pre code)", {}).get("overflow-wrap"), "anywhere")
+        self.assertEqual(rules.get("#content pre", {}).get("overflow-x"), "auto")
+        for parent in ("#content", ".inline_expandable-content"):
+            selector = parent + " .katex-display"
+            self.assertEqual(rules.get(selector, {}).get("overflow-x"), "auto", selector)
+            self.assertIn("outline", rules.get(selector + ":focus-visible", {}), selector)
+
+    def test_date_and_missing_optional_metadata(self):
+        (self.site / "content/dated-fixture.md").write_text(
+            '+++\ntitle = "Dated paper"\ndate = 1997-10-14\n+++\nBody.\n')
         (self.site / "content/plain-fixture.md").write_text('+++\ntitle = "Plain page"\n+++\nBody.\n')
         self.build()
         output = self.site / "public"
-        self.assertTrue((output / "plain-fixture/index.html").is_file())
-        page = (output / "taxonomy-fixture/index.html").read_text()
-        self.assertIn('/tags/number-theory/', page)
-        self.assertIn('/authors/example-author/', page)
-        for path in ("tags/number-theory", "authors/example-author"):
-            source = (output / path / "index.html").read_text()
-            self.assertIn("Dated paper", source)
-            self.assertIn("2026", source)
+        dated = (output / "dated-fixture/index.html").read_text()
+        plain = (output / "plain-fixture/index.html").read_text()
+        self.assertIn("1997", dated)
+        self.assertNotIn("1997", plain)
+        self.assertIn("<p>Body.</p>", plain)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,6 @@
 # The URL the site will be built for
 base_url = "https://shen-zhefeng.github.io/"
 title = "Prototype Sam"
-taxonomies = [
-    { name = "tags", rss = true },
-    { name = "authors", rss = true }
-]
 hard_link_static = true
 default_language = "en"
 

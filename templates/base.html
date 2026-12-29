@@ -1,20 +1,25 @@
 {% extends "index.html" %}
 
 
+{% block reading_assets %}{% include "_content-assets.html" %}{% endblock reading_assets %}
+
 {% block htmltitle %}
 {% endblock htmltitle %}
 
 {% block body %}
     <div class="wrap">
-        <div class="section" id="title">
-            {% block title %}{% endblock title %}
-        </div>
-        <div class="section" id="sections">
-            {% block sections %}{% endblock sections %}
-        </div>
-        <div class="section" id="content">
-            {% block content %}{% endblock content %}
-        </div>
+        <main>
+            <header class="section" id="title">
+                <h1>{% block title %}{% endblock title %}</h1>
+                {% block languages %}{% endblock languages %}
+            </header>
+            <div class="section" id="sections">
+                {% block sections %}{% endblock sections %}
+            </div>
+            <div class="section" id="content">
+                {% block content %}{% endblock content %}
+            </div>
+        </main>
         {{ <site.bottom_menu /> }}
         {{ <site.footer /> }}
     </div>

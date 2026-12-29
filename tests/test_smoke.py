@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SmokeScriptTests(unittest.TestCase):
-    def run_fixture(self, mode="success", failing_suite=False):
+    def run_fixture(self, mode="success", failing_suite=False, teaching="published"):
         temporary = tempfile.TemporaryDirectory(prefix="zola-smoke-test-")
         self.addCleanup(temporary.cleanup)
         directory = Path(temporary.name)
@@ -29,6 +29,13 @@ class SmokeScriptTests(unittest.TestCase):
         site.mkdir()
         (site / "tests").mkdir()
         shutil.copy2(ROOT / "test.sh", site / "test.sh")
+        shutil.copy2(ROOT / "tests/check_output.py", site / "tests/check_output.py")
+        (site / "content").mkdir()
+        if teaching != "absent":
+            # Only a top-level setting in the page frontmatter can make it a draft.
+            flag = "  draft=true  # Preview only\n" if teaching == "draft" else ""
+            (site / "content/teaching.md").write_text(
+                '+++\ntitle = "Teaching"\n' + flag + '[extra]\ndraft = true\n+++\nExample:\ndraft = true\n')
         # Supply a real, passing discovery target. Python 3.14 reports empty
         # test discovery as an error; the marker also proves this suite ran.
         (site / "tests" / "test_fixture.py").write_text(textwrap.dedent('''\
@@ -71,7 +78,32 @@ class SmokeScriptTests(unittest.TestCase):
                 (output / "partial.html").write_text("Incomplete draft build")
                 sys.exit(17)
 
-            pages = ["about", "research", "teaching", "cn/about", "ja/about"]
+            base = (arguments[arguments.index("--base-url") + 1]
+                    if "--base-url" in arguments else "https://example.test/")
+            (output / "robots.txt").write_text("Sitemap: " + base + "sitemap.xml")
+            loc = base + ("missing/" if mode == "bad-sitemap" else "about/")
+            (output / "sitemap.xml").write_text("<urlset><url><loc>" + loc + "</loc></url></urlset>")
+            if not (mode == "missing-cv" and not drafts):
+                (output / "New CV.pdf").write_bytes(b"PDF fixture")
+            href = base + "New%20CV.pdf?download=1#page=2"
+            if mode == "root-link":
+                href = "/New%20CV.pdf"
+            home = '<a href="' + href + '">CV</a>'
+            if mode == "broken-controls" and drafts:
+                home += '<button id="a" aria-controls="missing">Open</button><em id="a">Text</em>'
+                home += '<a href="about/#missing">About</a><img src="lost.png">'
+            (output / "index.html").write_text(home)
+
+            pages = ["about", "research", "cn/about", "ja/about"]
+            teaching = os.environ["SMOKE_TEACHING"]
+            if teaching == "published" or (drafts and teaching == "draft"):
+                pages.append("teaching")
+            if not drafts and mode == "missing-teaching":
+                pages.remove("teaching")
+            if drafts and mode == "missing-teaching-preview":
+                pages.remove("teaching")
+            if not drafts and mode == "leaked-teaching":
+                pages.append("teaching")
             if not drafts and mode == "missing-production":
                 pages.remove("research")
             if (drafts and mode != "missing-draft") or mode == "leaked-draft":
@@ -95,6 +127,7 @@ class SmokeScriptTests(unittest.TestCase):
         environment = os.environ.copy()
         environment["PATH"] = str(executables) + os.pathsep + environment["PATH"]
         environment["SMOKE_FIXTURE_MODE"] = mode
+        environment["SMOKE_TEACHING"] = teaching
         result = subprocess.run(
             ["bash", str(site / "test.sh")], cwd=caller, env=environment,
             text=True, capture_output=True, timeout=30,
@@ -130,11 +163,46 @@ class SmokeScriptTests(unittest.TestCase):
         self.assertEqual([command[0] for command in commands], ["build", "build"])
         self.assert_drafts_cleaned(site, commands)
 
+    def test_broken_output_stops_release_before_external_checks(self):
+        cases = {
+            "missing-cv": ["New CV.pdf"],
+            "bad-sitemap": ["sitemap.xml", "missing/index.html"],
+            "root-link": ["links outside"],
+            "broken-controls": ["missing control target", "invalid ID", "missing anchor", "lost.png"],
+        }
+        for mode, messages in cases.items():
+            with self.subTest(mode=mode):
+                result, site, commands = self.run_fixture(mode=mode)
+                self.assertNotEqual(result.returncode, 0)
+                for message in messages:
+                    self.assertIn(message, result.stdout, result.stderr)
+                self.assertEqual([cmd[0] for cmd in commands], ["build", "build"])
+                self.assertFalse((site / "regression-ran").exists())
+                self.assert_drafts_cleaned(site, commands)
+
     def test_missing_pages_or_drafts_in_production_fail_validation(self):
-        for mode in ("missing-production", "missing-draft", "leaked-draft"):
+        for mode in ("missing-production", "missing-teaching", "missing-draft", "leaked-draft"):
             with self.subTest(mode=mode):
                 result, site, commands = self.run_fixture(mode=mode)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual([command[0] for command in commands], ["build", "build"])
+                self.assert_drafts_cleaned(site, commands)
+
+    def test_optional_teaching_can_be_drafted_or_omitted(self):
+        for teaching in ("draft", "absent"):
+            with self.subTest(teaching=teaching):
+                result, site, commands = self.run_fixture(teaching=teaching)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertFalse((site / "public/teaching").exists())
+                self.assertEqual(commands[-1], ["check"])
+                self.assert_drafts_cleaned(site, commands)
+
+    def test_drafted_teaching_must_only_appear_in_the_preview(self):
+        for mode in ("leaked-teaching", "missing-teaching-preview"):
+            with self.subTest(mode=mode):
+                result, site, commands = self.run_fixture(mode=mode, teaching="draft")
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("teaching", result.stdout.lower())
                 self.assertEqual([command[0] for command in commands], ["build", "build"])
                 self.assert_drafts_cleaned(site, commands)
 

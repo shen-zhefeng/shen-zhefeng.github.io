@@ -14,6 +14,8 @@
 {% endblock sections %}
 
 {% block content %}
+{{ <site.markdown_body item={section} /> }}
+{% if section.pages %}
 <ul>
     {% for page in section.pages %}
         <li>
@@ -24,4 +26,5 @@
         </li>
     {% endfor %}
 </ul>
+{% endif %}
 {% endblock content %}

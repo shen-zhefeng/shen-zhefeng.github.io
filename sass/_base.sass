@@ -37,19 +37,19 @@ h1,h2,h3,h4,h5,h6
 
 // Markdown headings — centered by default outside the left-aligned content area
 // Use the bundled regular font without synthetic bold or fading smaller headings
-h1,h2,h3,h4
+h1,h2,h3,h4,h5[data-shifted]
     text-align: center
     font-family: 'Didact Gothic', sans-serif
     font-weight: 400
 
-// Each Markdown heading level is smaller than the page title and the level above it
-h1
+// Keep the original Markdown sizes when the template reserves h1 for the page title.
+h1, h2[data-shifted]
     font-size: 1.75rem
-h2
+h2, h3[data-shifted]
     font-size: 1.5rem
-h3
+h3, h4[data-shifted]
     font-size: 1.25rem
-h4
+h4, h5[data-shifted]
     font-size: 1.125rem
 
 // List items — muted text without fading links or compounding in nested lists

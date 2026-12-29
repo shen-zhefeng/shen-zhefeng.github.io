@@ -51,9 +51,34 @@ An automorphic form $f$ on $\GL\_n(\mathbb{A}\_\mathbb{Q})$ satisfies $f(\gamma 
 
 $$\zeta(s) = \prod_{p \text{ prime}} \left(1 - \frac{1}{p^s}\right)^{-1}$$
 
-$$\int_0^\infty e^{-x^2} \, dx = \frac{\sqrt{\pi}}{2}$$
+$$\int\_0^\infty e^{-x^2} \thinspace dx = \frac{\sqrt{\pi}}{2}$$
 
 $$L(s, \chi) = \sum_{n=1}^\infty \frac{\chi(n)}{n^s}$$
+
+### Wide display equations
+
+On a narrow screen, swipe across the Euler product to reach the final factors. With a keyboard, press **Tab** to focus the wide equation and use **←** and **→** to scroll it. The heading and paragraphs should stay in place. Tab should skip the short formulas above.
+
+For $\mathrm{Re}(s)>1$, the zeta function has an absolutely convergent product over primes.
+
+$$\zeta(s)=\sum\_{n=1}^{\infty}\frac{1}{n^s}=\prod\_{p\ \mathrm{prime}}\left(1-\frac{1}{p^s}\right)^{-1}=\frac{1}{1-2^{-s}}\cdot\frac{1}{1-3^{-s}}\cdot\frac{1}{1-5^{-s}}\cdots$$
+
+Each prime contributes one factor. Expanding the product recovers the series by unique factorization.
+
+1. Inside a list, the equation should fit between the list indentation and the right margin.
+
+   $$1+x+x^2+\cdots+x^{N-1}=\sum\_{k=0}^{N-1}x^k=\frac{1-x^N}{1-x},\qquad x\ne 1$$
+
+> In a quotation, the equation should scroll inside the shaded area.
+>
+> $$\zeta(2)=1+\frac{1}{2^2}+\frac{1}{3^2}+\frac{1}{4^2}+\frac{1}{5^2}+\cdots=\frac{\pi^2}{6}$$
+
+<details>
+<summary>Show a formula inside a collapsible section</summary>
+
+$$\int\_0^1 x^2\thinspace dx+\int\_0^1 x^3\thinspace dx+\int\_0^1 x^4\thinspace dx+\int\_0^1 x^5\thinspace dx+\int\_0^1 x^6\thinspace dx+\int\_0^1 x^7\thinspace dx=\frac13+\frac14+\frac15+\frac16+\frac17+\frac18$$
+
+</details>
 
 ### Number Fields
 
@@ -213,6 +238,32 @@ Hidden content with **Markdown**, [links](https://example.com), and lists:
 The trigger link above has no underline.
 {% </expandable> %}
 
+### A proof inside an abstract
+
+{% <expandable id="nested-abstract" trigger="Abstract with a proof"> %}
+Every finite list of primes leaves out at least one prime.
+
+<details>
+<summary>Show proof</summary>
+
+Multiply the listed primes and add one. Every prime divisor of the result is missing from the list.
+
+</details>
+
+{{ <toggle text="Show an example" id="prime-example" /> }}
+<div id="prime-example" style="display: none;">
+
+Starting with 2, 3 and 5 gives 31.
+
+</div>
+
+Open a {% <inline_expandable id="prime-note" trigger="note"> %}
+The new number may be composite. Only a prime divisor is needed.
+{% </inline_expandable> %} or follow the [proof link](#a-proof-inside-an-abstract).
+{% </expandable> %}
+
+Try the controls with a mouse and keyboard. Selecting text or using a control keeps the abstract open. Click ordinary text to close it. Escape dismisses the floating note.
+
 ### `<details>` (native expandable)
 
 Use the browser's built-in element — no JavaScript needed.
@@ -345,10 +396,21 @@ The linked items at all four depths should keep full-strength color, including o
 
 ## Links
 
-- [Internal page link](/research)
+- [Internal page link](@/research.md)
 - [Internal with anchor](#syntax-highlighting-dark-plus-theme)
 - [External link](https://arxiv.org)
-- [PDF download](/sample.pdf)
+- <a href="{{ get_url(path='sample.pdf') }}">PDF download</a>
+
+For a file in `static/`, give `get_url` the path inside that directory. Check both links below on a site deployed under a subdirectory. The page and the PDF should both stay under that subdirectory.
+
+{% raw %}
+```markdown
+[Internal page link](@/research.md)
+<a href="{{ get_url(path='sample.pdf') }}">PDF download</a>
+```
+{% endraw %}
+
+To display the source above, surround the whole code fence with a Tera raw block. The [Research page](@/research.md) links to the same PDF in an expandable abstract.
 
 ---
 
@@ -454,7 +516,7 @@ On desktop and narrow screens, triple-click the blank space beside a homepage me
 hide_teaching = true   # hide Teaching from menu
 ```
 
-To also exclude teaching pages from the build, set `draft = true` in the frontmatter of `content/teaching.md`, `content/teaching/_index.cn.md`, and every course page in `content/teaching/`. Put the flag before `[extra]`, if that heading is present.
+To also exclude teaching pages from the build, set `draft = true` in the frontmatter of `content/teaching.md`. In the `content/teaching/` folder, do the same for `_index.cn.md` and every course page. Put the flag before `[extra]`, if that heading is present.
 
 Keep the English `content/teaching/_index.md` non-draft: it groups the courses and has `render = false`. This keeps the structural parent available while the individual course pages are excluded.
 

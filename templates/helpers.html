@@ -1,7 +1,6 @@
-{% component site.title_or_last(item, offset=2, @config, @lang) %}
-        {% set name = item.components | last %}
-    {{ item.title | default(value=name) }}
-{% endcomponent %}
+{% component site.title_or_last(item, offset=2, @config, @lang) -%}
+    {%- if item.title -%}{{ item.title }}{%- else -%}{{ item.components | last }}{%- endif -%}
+{%- endcomponent %}
 
 {% component site.format_date(date, @config, @lang) %}
     {% set date_format = config.extra.date_format | default(value="%a %b %e, %Y") %}
@@ -9,15 +8,48 @@
 {% endcomponent %}
 
 {% component site.section_menu(path, @config, @lang) %}
-    <p>
-        {% set index = get_section(path=path, lang=lang) %}
-        {% for current in index.subsections %}
-            {% set current = get_section(path=current) %}
-            <a href="{{ current.permalink }}">{{ <site.title_or_last item={current} /> }}</a>
-        {% if loop.last == false %} &#183; {% endif %}
-        {% endfor %}
-    </p>
+    {% set index = get_section(path=path, lang=lang) %}
+    {% if index.subsections %}
+    <nav aria-label="{{ <site.nav_label en='Subsections' cn='子栏目' ja='サブセクション' /> }}">
+        <p>
+            {% for current in index.subsections %}
+                {% set current = get_section(path=current) %}
+                <a href="{{ current.permalink }}">{{ <site.title_or_last item={current} /> }}</a>
+                {% if loop.last == false %} &#183; {% endif %}
+            {% endfor %}
+        </p>
+    </nav>
+    {% endif %}
 {% endcomponent %}
+
+{% component site.nav_label(en, cn, ja, @lang) -%}
+    {%- if lang == "cn" -%}{{ cn }}{%- elif lang == "ja" -%}{{ ja }}{%- else -%}{{ en }}{%- endif -%}
+{%- endcomponent %}
+
+{# The page title owns h1. Existing Markdown that starts with # moves down
+   one level, deepest first. Preserve heading IDs, sizes and escaped code.
+   Documents that already start with ## keep their authored outline. #}
+{% component site.markdown_body(item) -%}
+    {%- set html = item.content -%}
+    {# Older Markdown downloads and page links can begin with a single slash.
+       Keep them inside the configured site. Leave //host, #anchors and escaped examples alone. #}
+    {%- if html is containing(pat='<a href="/') -%}
+        {%- set root = get_url(path="/", trailing_slash=true) -%}
+        {%- set html = html | regex_replace(pattern='<a href="/([^/])', rep='<a href="' ~ root ~ '${1}') -%}
+    {%- endif -%}
+    {%- if item.toc and item.toc[0].level == 1 -%}
+        {{- html
+            | regex_replace(pattern="<(/?)h5([ >])", rep="<${1}h6${2}")
+            | regex_replace(pattern="<(/?)h4([ >])", rep="<${1}h5${2}")
+            | regex_replace(pattern="<(/?)h3([ >])", rep="<${1}h4${2}")
+            | regex_replace(pattern="<(/?)h2([ >])", rep="<${1}h3${2}")
+            | regex_replace(pattern="<(/?)h1([ >])", rep="<${1}h2${2}")
+            | regex_replace(pattern="<h([2-6]) id=", rep="<h${1} data-shifted id=")
+            | safe -}}
+    {%- else -%}
+        {{- html | safe -}}
+    {%- endif -%}
+{%- endcomponent %}
 
 {# Zola does not expose the active language's translation map in config.
    Read the existing TOML tables (load_data caches the file), and only call trans
@@ -78,7 +110,7 @@
 {%- endcomponent %}
 
 {% component site.bottom_menu(@config, @lang) %}
-    <div class="section bottom-menu">
+    <nav class="section bottom-menu" aria-label="{{ <site.nav_label en='Site' cn='网站' ja='サイト' /> }}">
         <hr/>
         <p>
             {% if config.extra.sam_menu and config.extra.sam_bottom_menu %}
@@ -102,12 +134,12 @@
                 {{ trans(key="home", lang=lang) }}
             </a>
         </p>
-    </div>
+    </nav>
 {% endcomponent %}
 
 {% component site.footer(@config, @lang) %}
     {% if config.extra.sam_footer %}
-        <div class="section footer">
+        <footer class="section footer">
             {# A plain string appears in every language; a table selects the page language. #}
             {% set footer_text = config.extra.sam_footer.text %}
             {% if footer_text is string %}
@@ -121,6 +153,6 @@
             {{ trans(key="last_updated", lang=lang) }}
              {{ now() | date(format=trans(key="date_format", lang=lang)) }}
             {% endif %}
-        </div>
+        </footer>
     {% endif %}
 {% endcomponent %}

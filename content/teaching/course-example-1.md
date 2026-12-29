@@ -20,8 +20,8 @@ path = "/teaching/course-example-1"
 
 | Week | Topic | Materials |
 |---|---|---|
-| 1 | Limits and Continuity | [Notes](/sample.pdf) |
-| 2 | Derivatives | [Notes](/sample.pdf) |
+| 1 | Limits and Continuity | <a href="{{ get_url(path='sample.pdf') }}">Notes</a> |
+| 2 | Derivatives | <a href="{{ get_url(path='sample.pdf') }}">Notes</a> |
 | 3 | Applications of Derivatives | — |
 
 ## Homework
