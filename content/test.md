@@ -516,7 +516,7 @@ On desktop and narrow screens, triple-click the blank space beside a homepage me
 hide_teaching = true   # hide Teaching from menu
 ```
 
-To also exclude teaching pages from the build, set `draft = true` in the frontmatter of `content/teaching.md`. In the `content/teaching/` folder, do the same for `_index.cn.md` and every course page. Put the flag before `[extra]`, if that heading is present.
+Hiding the menu leaves direct links available. To remove Teaching from the published site too, put `draft = true` below the opening `+++` in `content/teaching.md` and every translation you have, such as `content/teaching.cn.md` or `content/teaching.ja.md`. In `content/teaching/`, also draft `_index.cn.md`, every course and every course translation. Run `./test.sh` to check that no Teaching page is still public.
 
 Keep the English `content/teaching/_index.md` non-draft: it groups the courses and has `render = false`. This keeps the structural parent available while the individual course pages are excluded.
 

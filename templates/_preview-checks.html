@@ -1,0 +1,18 @@
+{# Only test.sh's temporary draft build includes these markers. The checker
+   reads the file Zola actually wrote, including custom paths and slugs. #}
+{% if page %}
+<meta name="sam-check-page" content="{{ page.relative_path }}" data-draft="{{ page.draft }}">
+{% elif section and section.relative_path == "_index.md" %}
+<meta name="sam-check-home" content="{{ config.default_language }}">
+{% set settings = load_data(path="config.toml", format="toml") %}
+{% for code, language in settings.languages | default(value={}) %}
+<meta name="sam-check-language" content="{{ code }}">
+{% endfor %}
+{% if settings.link_checker %}
+{% for prefix in settings.link_checker.skip_prefixes | default(value=[]) %}
+<meta name="sam-check-skip" content="{{ prefix }}">
+{% endfor %}
+{% endif %}
+{% elif section and section.relative_path is starting_with(pat="teaching/") %}
+<meta name="sam-check-page" content="{{ section.relative_path }}" data-draft="{{ section.draft }}">
+{% endif %}

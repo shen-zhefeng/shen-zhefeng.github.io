@@ -4,19 +4,21 @@ from html.parser import HTMLParser
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+from check_external import external_links
+from fixture_site import authored_site, sample_site
+
 BODY = r'''
 {% <expandable id="block-fixture" trigger='Abstract "A & B" <em>literal</em>'> %}
 **Rich block** with $x^2$ and [Research](@/research.md).
+[Proof](https://papers.test/proof)
 {% </expandable> %}
 
 Before {% <inline_expandable id="inline-fixture" trigger='Note "A & B"'> %}
-First paragraph.
+First paragraph with a [reference](https://papers.test/note).
 
 Second paragraph with **Markdown**.
 
@@ -100,9 +102,15 @@ class ComponentTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="zola-components-")
         self.addCleanup(temp.cleanup)
         self.site = Path(temp.name)
-        for name in ("content", "templates", "sass", "static"):
-            shutil.copytree(ROOT / name, self.site / name)
-        shutil.copy2(ROOT / "config.toml", self.site / "config.toml")
+        sample_site(self.site)
+
+    def test_authored_titles_and_landmarks(self):
+        # Also validate the actual site without assuming particular languages or paths.
+        self.site = self.site / "authored"
+        self.site.mkdir()
+        authored_site(self.site)
+        self.build()
+        self.check_landmarks(self.site / "public")
 
     def build(self):
         result = subprocess.run([os.environ.get("ZOLA_BIN", "zola"), "build", "--force",
@@ -115,6 +123,10 @@ class ComponentTests(unittest.TestCase):
             (self.site / "content" / ("component-fixture" + suffix + ".md")).write_text(
                 '+++\ntitle = "Component fixture"\n+++\n' + BODY)
         self.build()
+        links = external_links(self.site / "public", "https://example.test/subsite/", [])
+        for url in ("https://papers.test/proof", "https://papers.test/note"):
+            self.assertEqual(links[url], {"component-fixture/index.html", "cn/component-fixture/index.html",
+                                          "ja/component-fixture/index.html"})
         for language in ("", "cn", "ja"):
             with self.subTest(language=language):
                 source = (self.site / "public" / language / "component-fixture/index.html").read_text()
@@ -162,6 +174,16 @@ Open a {% <inline_expandable id="note" trigger="note"> %}
         for click in markup.box_clicks.values():
             self.assertIn("event", click)
 
+    def check_landmarks(self, output):
+        for path in output.rglob("*.html"):
+            with self.subTest(page=path.relative_to(output)):
+                markup = Markup(path.read_text())
+                self.assertEqual(markup.mains, 1)
+                self.assertEqual(markup.headings.count("h1"), 1)
+                self.assertTrue("".join(markup.title_text).strip())
+                self.assertTrue(markup.nav_names and all(markup.nav_names))
+                self.assertEqual(len(markup.nav_names), len(set(markup.nav_names)))
+
     def test_titles_landmarks_and_markdown_heading_levels(self):
         # A page title sits above the Markdown outline. Language links belong
         # to their own menu, outside that title.
@@ -175,14 +197,7 @@ Open a {% <inline_expandable id="note" trigger="note"> %}
         (self.site / "content/untitled.md").write_text('+++\n+++\nBody.\n')
         self.build()
         output = self.site / "public"
-        for path in output.rglob("*.html"):
-            with self.subTest(page=path.relative_to(output)):
-                markup = Markup(path.read_text())
-                self.assertEqual(markup.mains, 1)
-                self.assertEqual(markup.headings.count("h1"), 1)
-                self.assertTrue("".join(markup.title_text).strip())
-                self.assertTrue(markup.nav_names and all(markup.nav_names))
-                self.assertEqual(len(markup.nav_names), len(set(markup.nav_names)))
+        self.check_landmarks(output)
         for language in ("", "cn", "ja"):
             page = (output / language / "outline/index.html").read_text()
             markup = Markup(page)

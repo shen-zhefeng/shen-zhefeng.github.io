@@ -6,6 +6,7 @@ Only Python's standard library and the project's Zola executable are required.
 Temporary copies keep fixture pages and drafts out of the real public/ folder.
 """
 
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 import os
@@ -14,6 +15,7 @@ import subprocess
 import tempfile
 import unittest
 
+from check_output import Page, check_release
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://example.test/portfolio/"
@@ -65,7 +67,7 @@ class NavigationTests(unittest.TestCase):
         self.write_content("more.md", 'title = "More"')
         self.write_content("teaching.md", 'title = "Teaching"')
         self.write_content("teaching/_index.md", 'title = "Courses"\nrender = false')
-        self.write_content("teaching/_index.cn.md", 'title = "教学"')
+        self.write_content("teaching/_index.cn.md", 'title = "教学"\nrender = false\nhidden = true')
         for course in ("course-example-1", "course-example-2"):
             self.write_content("teaching/" + course + ".md", 'title = "Course"')
         self.output = self.site / "build"
@@ -84,18 +86,41 @@ class NavigationTests(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("+++\n" + frontmatter + "\n+++\n" + body + "\n")
 
-    def build(self, drafts=False):
+    def build(self, drafts=False, base=BASE, preview_checks=False):
         command = [os.environ.get("ZOLA_BIN", "zola"), "build", "--force",
-                   "--base-url", BASE, "--output-dir", str(self.output)]
+                   "--base-url", base, "--output-dir", str(self.output)]
         if drafts:
             command.append("--drafts")
-        result = subprocess.run(command, cwd=self.site, text=True, capture_output=True)
+        env = os.environ.copy()
+        env["SAM_CHECK_DRAFTS"] = "1" if preview_checks else ""
+        result = subprocess.run(command, cwd=self.site, env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def links(self, path, region):
         parser = NavigationParser()
         parser.feed((self.output / path / "index.html").read_text())
         return parser.links[region]
+
+    def test_error_page_home_links_agree_with_or_without_a_trailing_slash(self):
+        for base in (BASE.rstrip("/"), BASE, "https://example.test"):
+            with self.subTest(base=base):
+                self.build(base=base)
+                parser = NavigationParser()
+                parser.feed((self.output / "404.html").read_text())
+                home = base.rstrip("/") + "/"
+                self.assertEqual(parser.links["bottom-menu"][-1][1], home)
+                self.assertEqual((self.output / "404.html").read_text().count(
+                    'href="' + home + '"'), 2)
+
+    def test_optional_about_translation_can_move_or_be_omitted(self):
+        self.write_content("about.ja.md", 'title = "Profile"\nslug = "profile"')
+        self.build()
+        self.assertIn(("名前", BASE + "ja/profile/"), self.links("ja", "splash-menu"))
+        self.assertTrue((self.output / "ja/profile/index.html").is_file())
+        (self.site / "content/about.ja.md").unlink()
+        self.build()
+        self.assertIn(("名前", BASE + "about/"), self.links("ja", "splash-menu"))
+        self.assertNotIn(("日本語", BASE + "ja/profile/"), self.links("about", "lang-links"))
 
     def test_custom_menu_labels_and_external_links(self):
         # A missing key and no key must both fall back to the editable label.
@@ -185,10 +210,40 @@ lang_links = [{ code = "cn" }, { code = "ja" },
             ("xx", "/custom-override/"),
         ])
 
+    def add_teaching_translations(self):
+        self.write_content("teaching.cn.md", 'title = "教学"')
+        self.write_content("teaching.ja.md", 'title = "教育"\nslug = "courses"')
+
+    def test_release_checks_use_zolas_actual_paths_and_draft_flags(self):
+        self.add_teaching_translations()
+        self.edit_config("hide_teaching = false", "hide_teaching = true")
+        self.write_content("teaching.md", 'title = "Teaching"\n  draft=true # Preview only')
+        self.write_content("teaching.cn.md", 'title = "教学"\npath = "classes/spring"')
+        self.write_content("about.ja.md", 'title = "About"\nslug = "profile"\n[extra]\ndraft = true')
+        with (self.site / "config.toml").open("a") as config:
+            config.write('\n[link_checker]\nskip_prefixes = ["https://papers.test/manual/"]\n')
+        self.build()
+        production = self.output
+        self.assertNotIn("sam-check-", (production / "index.html").read_text())
+        self.output = self.site / "preview"
+        self.build(drafts=True, preview_checks=True)
+        pages = {p.relative_to(self.output).as_posix(): Page(p) for p in self.output.rglob("*.html")}
+        self.assertEqual(pages["index.html"].skip_prefixes, ["https://papers.test/manual/"])
+        self.assertFalse(pages["ja/profile/index.html"].draft)
+        errors = Counter()
+        check_release(pages, production, errors)
+        self.assertEqual(len(errors), 4, errors)
+        for path, source in (("classes/spring", "teaching.cn.md"), ("ja/courses", "teaching.ja.md"),
+                             ("teaching/course-example-1", "teaching/course-example-1.md"),
+                             ("teaching/course-example-2", "teaching/course-example-2.md")):
+            self.assertTrue(any(path + "/index.html" in message and source in message for message in errors),
+                            errors)
+
     def test_hiding_teaching_only_removes_menu_links(self):
+        self.add_teaching_translations()
         self.edit_config("hide_teaching = false", "hide_teaching = true")
         self.build()
-        for path in ("teaching", "cn/teaching", "teaching/course-example-1", "teaching/course-example-2"):
+        for path in ("teaching", "cn/teaching", "ja/courses", "teaching/course-example-1", "teaching/course-example-2"):
             self.assertTrue((self.output / path / "index.html").is_file(), path)
         self.assert_teaching_hidden()
 
@@ -196,16 +251,19 @@ lang_links = [{ code = "cn" }, { code = "ja" },
         for code in ("", "cn", "ja"):
             for _, url in self.links(code, "splash-menu"):
                 self.assertNotIn("/teaching", url)
+                self.assertNotIn("/ja/courses", url)
             about = code + "/about" if code else "about"
             for _, url in self.links(about, "bottom-menu"):
                 self.assertNotIn("/teaching", url)
+                self.assertNotIn("/ja/courses", url)
 
     def test_hidden_teaching_drafts_do_not_trigger_missing_page_lookup(self):
+        self.add_teaching_translations()
         self.edit_config("hide_teaching = false", "hide_teaching = true")
         self.edit_config('text = "Teaching", translation_key', 'text = "Courses renamed", translation_key')
-        # Keep the non-rendered English structural parent. Zola 0.22.1 can
-        # remove unrelated translated pages when both parent sections are draft.
-        teaching_files = [self.site / "content" / "teaching.md"]
+        # Keep the non-rendered English structural parent available to Zola.
+        teaching_files = [self.site / "content/teaching.md"]
+        teaching_files.extend((self.site / "content").glob("teaching.*.md"))
         teaching_files.extend(path for path in (self.site / "content" / "teaching").glob("*.md")
                               if path.name != "_index.md")
         for path in teaching_files:
@@ -214,6 +272,7 @@ lang_links = [{ code = "cn" }, { code = "ja" },
             self.build(drafts=drafts)
             self.assertEqual((self.output / "teaching/index.html").exists(), drafts)
             self.assertEqual((self.output / "cn/teaching/index.html").exists(), drafts)
+            self.assertEqual((self.output / "ja/courses/index.html").exists(), drafts)
             for course in ("course-example-1", "course-example-2"):
                 self.assertEqual((self.output / "teaching" / course / "index.html").exists(), drafts)
             self.assert_teaching_hidden()

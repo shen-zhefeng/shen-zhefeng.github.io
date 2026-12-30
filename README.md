@@ -95,6 +95,8 @@ multilingual = true
 
 Only existing translations appear, and the current language is excluded. Links use the generated page addresses, including nested directories, custom paths, and a deployment subdirectory. The translated home and bottom menus stay in the selected language when a destination has a translation; untranslated menu destinations fall back to English.
 
+You can omit `content/about.ja.md` until you have a Japanese biography. To publish it at `/ja/profile/` later, put `slug = "profile"` below the opening `+++` in that file. The menu and `./test.sh` follow the address Zola generates.
+
 The Research page includes English, Chinese, and Japanese versions (`research.md`, `research.cn.md`, and `research.ja.md`). Each version links to the other two languages and contains the same publication examples. Edit the translated files alongside the English page when customizing your research content.
 
 For granular control over which languages appear, use `lang_links`. Choose **one** assignment; the commented lines below are alternatives:
@@ -120,9 +122,14 @@ lang_ja = "日本語"
 ### Teaching Toggle
 
 1. To hide Teaching from the menus, set `hide_teaching = true` in `[extra]` in `config.toml`. Readers with a direct link can still visit the pages.
-2. To exclude the pages from production too, add `draft = true` directly below the opening `+++` in `content/teaching.md`, `content/teaching/_index.cn.md`, and each course page. Keep `content/teaching/_index.md` unchanged. It groups courses and already has `render = false`.
+2. To remove Teaching from the published site too, keep the menu hidden and put `draft = true` just below the opening `+++` in each of these files.
+   - The main landing page, `content/teaching.md`.
+   - Every translated landing page you created, such as `content/teaching.cn.md` or `content/teaching.ja.md`.
+   - Every course and course translation under `content/teaching/`, plus `content/teaching/_index.cn.md`.
 
-Both settings work with `./test.sh`. You can still preview drafted pages with `zola serve --drafts`. To restore them, remove the draft flags and set `hide_teaching = false`.
+Keep `content/teaching/_index.md` unchanged. It groups courses and already has `render = false`. The similarly named `_index.cn.md` and `teaching.cn.md` are separate files. Drafting one does not draft the other.
+
+Run `./test.sh` before publishing. If `content/teaching.md` is a draft and a translated page or course remains public, the error gives its source file and public path. Preview drafts with `zola serve --drafts`. To restore Teaching, remove the draft flags and set `hide_teaching = false`.
 
 The Chinese Teaching menu leads to the English landing page until you add `content/teaching.cn.md`. The organizational section `content/teaching/_index.cn.md` has `render = false` and `hidden = true` so it cannot produce an empty page or menu entry. Keep these settings when adding the translated landing page.
 
@@ -349,9 +356,11 @@ zola check           # check internal and external links (requires network)
 
 The smoke test requires Zola 0.23.6 and Python 3 (`python3`). It builds the production site in `public/`, compiles drafts in a separate temporary directory, and checks that the hidden `/test/` reference page is absent from production and present in the draft build. Temporary drafts are removed even if a check fails. All Python regression suites named `tests/test_*.py` run automatically, followed by the internal/external link check. Only publish `public/` after the entire script succeeds.
 
-The navigation tests build temporary pages with their own menu labels and translations. The smoke test checks the actual Teaching landing page against its draft setting when the source file exists. Other checks cover the four `always_dark`/`triple_click` combinations, unique disclosure controls, sitemap destinations and sample downloads under a deployment subdirectory, missing pages, drafts in production, failing tests, and cleanup after failures.
+The navigation and theme tests use temporary pages with their own menu labels and translations. The script separately checks your configured homepages and follows the actual addresses of translated pages and courses. The 404 page's home links work whether or not `base_url` ends in a slash. Other checks cover the four `always_dark`/`triple_click` combinations, unique disclosure controls, sitemap destinations and sample downloads under a deployment subdirectory, missing pages, drafts in production, failing tests, and cleanup after failures.
 
 The script checks your actual production files and a separate draft preview built under a sample university folder. It checks local links, downloads, images, scripts, fragments, unique IDs, control targets and sitemap destinations. A missing CV stops the build before deployment. An error names the referring HTML page and the file or target to fix. For a local recheck after `zola build`, run `python3 tests/check_output.py public`. The checker reads the site address from the generated `robots.txt`.
+
+After `zola check`, the script checks external HTTP and HTTPS links in the generated production pages, including HTML links and those inside closed abstracts and floating notes. It checks each address once across pages, keeps query strings and ignores fragments such as `#page=2`. A missing paper reports HTTP 404, the URL and the pages that link to it. Temporary network and server errors get one retry. If they persist, check your connection and the destination, then rerun the script.
 
 For an offline internal-link check, use `zola check --skip-external-links`. This does not replace the full network-enabled check before merging. A connection failure in a restricted environment does not by itself mean the remote page is broken.
 

@@ -52,7 +52,9 @@ Example body.
 
 ## Verification
 
-Run `./test.sh` with Zola 0.23.6 and network access. It checks the production site and a separate draft build under a nested URL, including local files, fragments, control targets, IDs and sitemap entries. It also runs the discovered regressions and Zola's internal and external link checks. In a browser, check the page headings, menus, nested proofs, floating notes and keyboard scrolling in both themes at narrow and desktop widths.
+Run `./test.sh` with Zola 0.23.6 and network access. It checks the production site and a separate draft build under a nested URL, including local files, fragments, control targets, IDs and sitemap entries. The temporary preview records the source file and draft state so the script can follow custom translation paths. If you draft `content/teaching.md`, draft all translated landing pages and course pages as well. Hiding the menu alone keeps direct links available.
+
+The script runs the regression suites, Zola's link checks and a separate check of HTTP and HTTPS links in the generated production HTML, including closed abstracts and notes. In a browser, check both home links on the 404 page under a subdirectory, then check the menus, headings, nested proofs, floating notes and keyboard scrolling in both themes at narrow and desktop widths.
 
 ## Rollback
 

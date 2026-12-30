@@ -29,13 +29,16 @@ class SmokeScriptTests(unittest.TestCase):
         site.mkdir()
         (site / "tests").mkdir()
         shutil.copy2(ROOT / "test.sh", site / "test.sh")
-        shutil.copy2(ROOT / "tests/check_output.py", site / "tests/check_output.py")
+        for script in ("check_output.py", "check_external.py"):
+            shutil.copy2(ROOT / "tests" / script, site / "tests" / script)
         (site / "content").mkdir()
+        for source in ("about.md", "research.md", "more.md", "about.cn.md", "about.ja.md", "test.md"):
+            if source != "about.ja.md" or mode != "omit-translation":
+                (site / "content" / source).touch()
         if teaching != "absent":
-            # Only a top-level setting in the page frontmatter can make it a draft.
-            flag = "  draft=true  # Preview only\n" if teaching == "draft" else ""
-            (site / "content/teaching.md").write_text(
-                '+++\ntitle = "Teaching"\n' + flag + '[extra]\ndraft = true\n+++\nExample:\ndraft = true\n')
+            (site / "content/teaching").mkdir()
+            for source in ("teaching.md", "teaching.cn.md", "teaching.ja.md", "teaching/course.md"):
+                (site / "content" / source).touch()
         # Supply a real, passing discovery target. Python 3.14 reports empty
         # test discovery as an error; the marker also proves this suite ran.
         (site / "tests" / "test_fixture.py").write_text(textwrap.dedent('''\
@@ -71,6 +74,8 @@ class SmokeScriptTests(unittest.TestCase):
                 sys.exit("Unexpected fixture command: " + repr(arguments))
 
             drafts = "--drafts" in arguments
+            if (os.environ.get("SAM_CHECK_DRAFTS") == "1") != drafts:
+                sys.exit("Only the draft build may request test metadata")
             output = Path(arguments[arguments.index("--output-dir") + 1]
                           if "--output-dir" in arguments else "public")
             output.mkdir(parents=True, exist_ok=True)
@@ -92,26 +97,41 @@ class SmokeScriptTests(unittest.TestCase):
             if mode == "broken-controls" and drafts:
                 home += '<button id="a" aria-controls="missing">Open</button><em id="a">Text</em>'
                 home += '<a href="about/#missing">About</a><img src="lost.png">'
+            if drafts or mode == "metadata-leak":
+                home = ('<head><meta name="sam-check-home" content="en">'
+                        '<meta name="sam-check-language" content="cn">'
+                        '<meta name="sam-check-language" content="ja"></head>' + home)
             (output / "index.html").write_text(home)
 
-            pages = ["about", "research", "cn/about", "ja/about"]
+            paths = {"about.cn.md": "cn/about", "about.ja.md": "ja/profile",
+                     "teaching.cn.md": "courses/chinese", "teaching.ja.md": "ja/courses",
+                     "teaching/course.md": "seminar"}
             teaching = os.environ["SMOKE_TEACHING"]
-            if teaching == "published" or (drafts and teaching == "draft"):
-                pages.append("teaching")
-            if not drafts and mode == "missing-teaching":
-                pages.remove("teaching")
-            if drafts and mode == "missing-teaching-preview":
-                pages.remove("teaching")
-            if not drafts and mode == "leaked-teaching":
-                pages.append("teaching")
-            if not drafts and mode == "missing-production":
-                pages.remove("research")
-            if (drafts and mode != "missing-draft") or mode == "leaked-draft":
-                pages.append("test")
-            for page in pages:
-                destination = output / page / "index.html"
+            omitted = ({"missing-teaching-preview": "teaching.md", "missing-draft": "test.md",
+                        "missing-translation-preview": "about.ja.md"} if drafts else
+                       {"missing-teaching": "teaching.md", "missing-production": "research.md",
+                        "missing-translation": "about.ja.md"})
+            leaked = {"leaked-teaching": "teaching.md", "leaked-draft": "test.md"}
+            still_public = {"undrafted-chinese": "teaching.cn.md", "undrafted-japanese": "teaching.ja.md",
+                            "undrafted-course": "teaching/course.md", "drafted-parent": "teaching/course.md"}
+            for language in ("cn", "ja"):
+                if mode == "missing-home" and language == "ja" and not drafts:
+                    continue
+                (output / language).mkdir()
+                (output / language / "index.html").write_text("Home")
+            for path in Path("content").rglob("*.md"):
+                source = path.relative_to("content").as_posix()
+                draft = source == "test.md" or (teaching == "draft" and source.startswith("teaching")
+                                                and still_public.get(mode) != source)
+                if mode == "drafted-parent" and source == "teaching/course.md" and not drafts:
+                    continue
+                if source == omitted.get(mode) or (draft and not drafts and leaked.get(mode) != source):
+                    continue
+                destination = output / paths.get(source, path.stem) / "index.html"
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_text("Fixture page")
+                marker = (f'<head><meta name="sam-check-page" content="{source}" '
+                          f'data-draft="{str(draft).lower()}"></head>') if drafts else ""
+                destination.write_text(marker + "Fixture page")
         '''))
         zola.chmod(0o755)
 
@@ -128,6 +148,7 @@ class SmokeScriptTests(unittest.TestCase):
         environment["PATH"] = str(executables) + os.pathsep + environment["PATH"]
         environment["SMOKE_FIXTURE_MODE"] = mode
         environment["SMOKE_TEACHING"] = teaching
+        environment["SAM_CHECK_DRAFTS"] = "1"  # test.sh must clear inherited settings
         result = subprocess.run(
             ["bash", str(site / "test.sh")], cwd=caller, env=environment,
             text=True, capture_output=True, timeout=30,
@@ -151,8 +172,9 @@ class SmokeScriptTests(unittest.TestCase):
         result, site, commands = self.run_fixture()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual([command[0] for command in commands], ["build", "build", "check"])
-        for page in ("about", "research", "teaching", "cn/about", "ja/about"):
+        for page in ("about", "research", "teaching", "cn/about", "ja/profile", "courses/chinese", "ja/courses"):
             self.assertTrue((site / "public" / page / "index.html").is_file())
+        self.assertIn("0 distinct external links", result.stdout)
         self.assertTrue((site / "regression-ran").is_file(), "The discovered suite did not run")
         self.assertFalse((site / "public" / "test").exists())
         self.assert_drafts_cleaned(site, commands)
@@ -169,6 +191,7 @@ class SmokeScriptTests(unittest.TestCase):
             "bad-sitemap": ["sitemap.xml", "missing/index.html"],
             "root-link": ["links outside"],
             "broken-controls": ["missing control target", "invalid ID", "missing anchor", "lost.png"],
+            "metadata-leak": ["Test metadata in production"],
         }
         for mode, messages in cases.items():
             with self.subTest(mode=mode):
@@ -181,12 +204,18 @@ class SmokeScriptTests(unittest.TestCase):
                 self.assert_drafts_cleaned(site, commands)
 
     def test_missing_pages_or_drafts_in_production_fail_validation(self):
-        for mode in ("missing-production", "missing-teaching", "missing-draft", "leaked-draft"):
+        for mode in ("missing-production", "missing-teaching", "missing-draft", "leaked-draft",
+                     "missing-home", "missing-translation", "missing-translation-preview"):
             with self.subTest(mode=mode):
                 result, site, commands = self.run_fixture(mode=mode)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual([command[0] for command in commands], ["build", "build"])
                 self.assert_drafts_cleaned(site, commands)
+
+    def test_omitting_an_optional_translation_is_allowed(self):
+        result, site, commands = self.run_fixture(mode="omit-translation")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assert_drafts_cleaned(site, commands)
 
     def test_optional_teaching_can_be_drafted_or_omitted(self):
         for teaching in ("draft", "absent"):
@@ -198,13 +227,20 @@ class SmokeScriptTests(unittest.TestCase):
                 self.assert_drafts_cleaned(site, commands)
 
     def test_drafted_teaching_must_only_appear_in_the_preview(self):
-        for mode in ("leaked-teaching", "missing-teaching-preview"):
+        for mode in ("leaked-teaching", "missing-teaching-preview", "undrafted-chinese",
+                     "undrafted-japanese", "undrafted-course"):
             with self.subTest(mode=mode):
                 result, site, commands = self.run_fixture(mode=mode, teaching="draft")
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("teaching", result.stdout.lower())
                 self.assertEqual([command[0] for command in commands], ["build", "build"])
                 self.assert_drafts_cleaned(site, commands)
+
+    def test_courses_hidden_by_a_drafted_parent_are_already_withdrawn(self):
+        result, site, commands = self.run_fixture(mode="drafted-parent", teaching="draft")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((site / "public/seminar/index.html").exists())
+        self.assert_drafts_cleaned(site, commands)
 
     def test_discovered_regression_failure_stops_later_checks(self):
         result, site, commands = self.run_fixture(failing_suite=True)
