@@ -1,0 +1,472 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="chrome=1">
+        <meta name="HandheldFriendly" content="True">
+        <meta name="MobileOptimized" content="320">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="referrer" content="no-referrer">
+        <link id="site-favicon" rel="icon" type="image/x-icon"
+            href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-dark-href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-light-href="https://shen-zhefeng.github.io/faviconwhite.ico">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/fonts.css">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/style.css">
+        
+<script>
+    // Rich note contents live outside paragraphs; the inline trigger stays in its sentence.
+    // Also called before KaTeX renders so formulas inside notes are included.
+    function initializeInlinePopovers() {
+        // Mounting one note may reveal another template inside it.
+        var template;
+        while ((template = document.querySelector('template[data-inline-popover]'))) {
+            document.body.appendChild(template.content);
+            template.remove();
+        }
+    }
+
+    function disclosureTrigger(id) {
+        return Array.from(document.querySelectorAll('button[aria-controls]')).find(function(btn) {
+            return btn.getAttribute('aria-controls') === id;
+        });
+    }
+
+    // Fit a floating note above or below its trigger, keeping both edges on screen.
+    function positionInlinePopover(content, btn) {
+        var rect = btn.getBoundingClientRect();
+        var margin = 16, gap = 6;
+        var viewportWidth = document.documentElement.clientWidth;
+        var viewportHeight = window.innerHeight;
+        if (rect.bottom < 0 || rect.top > viewportHeight) {
+            closeBox(content);
+            return;
+        }
+        content.style.maxHeight = Math.max(32, viewportHeight - 2 * margin) + 'px';
+        var below = Math.max(0, viewportHeight - rect.bottom - gap - margin);
+        var above = Math.max(0, rect.top - gap - margin);
+        var placeAbove = content.getBoundingClientRect().height > below && above > below;
+        content.style.maxHeight = Math.max(32, placeAbove ? above : below) + 'px';
+        var box = content.getBoundingClientRect();
+        var top = placeAbove ? rect.top - gap - box.height : rect.bottom + gap;
+        content.style.top = Math.max(margin, Math.min(top, viewportHeight - box.height - margin)) + 'px';
+        content.style.left = Math.max(margin, Math.min(rect.left, viewportWidth - box.width - margin)) + 'px';
+    }
+
+    // A click can travel from an inner proof all the way to its outer abstract.
+    // Only the innermost box should close, and only on a plain, unselected click.
+    function closeOnTextClick(event, box) {
+        var target = event.target;
+        if (event.defaultPrevented || target.closest('.expandable-content, .inline_expandable-content') !== box) return;
+        var control = target.closest('a, button, input, select, textarea, label, details, summary, audio, video, ' +
+            '[role="button"], [role="link"], [contenteditable], [data-toggle-content], ' +
+            '.table-scroll, pre[tabindex="0"], .katex-display[tabindex="0"]');
+        if (control && box.contains(control)) return;
+        var selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.containsNode(box, true)) return;
+        closeBox(box);
+    }
+
+    // Floating notes live under <body>. Hide them when their triggers disappear.
+    var openNotes = [];
+    function closeNotesIn(container) {
+        container.querySelectorAll('.inline_expandable-trigger[aria-expanded="true"]').forEach(function(btn) {
+            var note = document.getElementById(btn.getAttribute('aria-controls'));
+            if (note) closeBox(note);
+        });
+    }
+
+    function toggleDetails(btn) {
+        var content = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!content) return;
+        if (content.style.display === "none") {
+            if (content.classList.contains('inline_expandable-content')) {
+                // Keep ancestor notes open while reading a note inside them.
+                while (openNotes.length && !openNotes[openNotes.length - 1].contains(btn)) {
+                    closeBox(openNotes[openNotes.length - 1]);
+                }
+                openNotes.push(content);
+            }
+            content.style.display = "block";
+            btn.classList.add("active");
+            btn.setAttribute("aria-expanded", "true");
+            if (content.classList.contains('inline_expandable-content')) {
+                positionInlinePopover(content, btn);
+                // Keyboard scrolling and the next Tab now reach the note's contents.
+                content.focus({ preventScroll: true });
+            }
+        } else {
+            closeBox(content);
+        }
+    }
+
+    function closeBox(box) {
+        closeNotesIn(box);
+        var index = openNotes.indexOf(box);
+        if (index !== -1) openNotes.splice(index, 1);
+        var restoreFocus = box.contains(document.activeElement);
+        box.style.display = "none";
+        var btn = disclosureTrigger(box.id);
+        if (btn) {
+            btn.classList.remove("active");
+            btn.setAttribute("aria-expanded", "false");
+            if (restoreFocus) btn.focus({ preventScroll: true });
+        }
+    }
+
+    // Keep all inline triggers for the same content in sync for screen readers.
+    function updateToggleState(id, expanded) {
+        document.querySelectorAll('.inline-toggle[aria-controls]').forEach(function(btn) {
+            if (btn.getAttribute('aria-controls') === id) {
+                btn.setAttribute('aria-expanded', String(expanded));
+            }
+        });
+    }
+
+    function toggleBlock(id) {
+        var content = document.getElementById(id);
+        if (!content) return;
+        var expanded = window.getComputedStyle(content).display === 'none';
+        if (!expanded) closeNotesIn(content);
+        content.style.display = expanded ? 'block' : 'none';
+        updateToggleState(id, expanded);
+    }
+
+    // A toggle target may start visible or be hidden by CSS rather than inline styles.
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeInlinePopovers();
+        document.querySelectorAll('.inline-toggle[aria-controls]').forEach(function(btn) {
+            var content = document.getElementById(btn.getAttribute('aria-controls'));
+            if (content) {
+                content.setAttribute('data-toggle-content', '');
+                btn.setAttribute('aria-expanded', String(window.getComputedStyle(content).display !== 'none'));
+            }
+        });
+    });
+
+    // Native details may also contain a trigger for a floating note.
+    document.addEventListener('toggle', function(event) {
+        if (event.target.tagName === 'DETAILS' && !event.target.open) closeNotesIn(event.target);
+    }, true);
+
+    // Floating notes follow page scrolling and resizing. Escape closes one level.
+    function repositionInlinePopovers() {
+        openNotes.slice().forEach(function(content) {
+            var btn = disclosureTrigger(content.id);
+            if (btn && btn.getClientRects().length) positionInlinePopover(content, btn);
+            else closeBox(content);
+        });
+    }
+    window.addEventListener('resize', repositionInlinePopovers);
+    window.addEventListener('scroll', repositionInlinePopovers, { passive: true });
+    document.addEventListener('keydown', function(event) {
+        if (event.key !== 'Escape' || !openNotes.length) return;
+        var content = openNotes[openNotes.length - 1];
+        closeBox(content);
+        var btn = disclosureTrigger(content.id);
+        if (btn) btn.focus({ preventScroll: true });
+    });
+</script>
+
+<link rel="stylesheet" href="https://shen-zhefeng.github.io/katex/katex.min.css">
+<script defer src="https://shen-zhefeng.github.io/katex/katex.min.js"></script>
+<script defer src="https://shen-zhefeng.github.io/katex/contrib/auto-render.min.js"
+    onload="initializeInlinePopovers();renderMathInElement(document.body,{delimiters:[
+      {left:'$$',right:'$$',display:true},
+      {left:'$',right:'$',display:false}
+    ],macros:{'\\GL':'\\operatorname{GL}'}});"></script>
+
+<script defer src="https://shen-zhefeng.github.io/js/content-scroll.js"></script>
+
+
+        <title>
+    More
+</title>
+
+            
+        
+        <style>
+            :root, body { transition: background-color 0.3s ease, color 0.3s ease; }
+        </style>
+        
+        
+        
+        <script>
+            // Restore manual overrides only while the gesture is enabled.
+            // Otherwise a previous visit's light override could defeat always_dark.
+            (function() {
+                var saved = localStorage.getItem('color-scheme');
+                if (saved === 'light') document.documentElement.classList.add('light-mode');
+                if (saved === 'dark') document.documentElement.classList.add('dark-mode');
+            })();
+        </script>
+        
+        <script>
+            // Match the favicon to the site's effective appearance, including saved choices.
+            (function() {
+                var favicon = document.getElementById('site-favicon');
+                var systemLight = window.matchMedia('(prefers-color-scheme: light)');
+                function updateSiteFavicon() {
+                    var html = document.documentElement;
+                    var light = html.classList.contains('light-mode') ||
+                        (!html.classList.contains('dark-mode') &&
+                         !html.classList.contains('always-dark') && systemLight.matches);
+                    var href = light ? favicon.dataset.lightHref : favicon.dataset.darkHref;
+                    if (favicon.href !== href) favicon.href = href;
+                }
+                window.updateSiteFavicon = updateSiteFavicon;
+                updateSiteFavicon();
+                systemLight.addEventListener('change', updateSiteFavicon);
+            })();
+        </script>
+        
+    </head>
+    <body>
+        
+    <div class="wrap">
+        <main>
+            <header class="section" id="title">
+                <h1>
+    More
+</h1>
+                
+    
+
+            </header>
+            <div class="section" id="sections">
+                
+            </div>
+            <div class="section" id="content">
+                
+    
+    <p>This site is a personal website template, built with a modified <a rel="external" href="https://github.com/janbaudisch/zola-sam">zola-sam</a> theme
+(a Zola port of <a rel="external" href="https://github.com/victoriadrake/hugo-theme-sam">hugo-theme-sam</a>).
+Source code: <a rel="external" href="https://github.com/shen-zhefeng/shen-zhefeng.github.io">GitHub</a>.</p>
+<p>Developed using <a rel="external" href="https://opencode.ai/">OpenCode</a> with <a rel="external" href="https://www.deepseek.com/">DeepSeek</a> models and <a rel="external" href="https://openai.com/codex/">Codex</a> with <a rel="external" href="https://chatgpt.com/">GPT</a> models.</p>
+<hr />
+<h2 data-shifted id="template-reference">Template Reference</h2>
+<p>Quick reference for all features in this template.
+For the <strong>exhaustive</strong> version with every pattern, see <code>content/test.md</code> (preview with <code>zola serve --drafts</code>).</p>
+<hr />
+<h3 data-shifted id="markdown-basics">Markdown Basics</h3>
+<h4 data-shifted id="text-formatting">Text Formatting</h4>
+<p><strong>Bold</strong> uses <code>**double asterisks**</code>. <em>Italic</em> uses <code>*single asterisks*</code>. <code>Inline code</code> uses <code>`backticks`</code>.</p>
+<p>Leave a blank line between paragraphs. This also works inside expandable blocks and blockquotes.</p>
+<h4 data-shifted id="horizontal-rule">Horizontal Rule</h4>
+<p>Three dashes on a blank line create a horizontal rule:</p>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="plain"><span class="giallo-l"><span>---</span></span></code></pre>
+<p>Looks like this:</p>
+<hr />
+<h4 data-shifted id="lists">Lists</h4>
+<p>Ordered (numbered):</p>
+<ol>
+<li>First item</li>
+<li>Second item
+<ol>
+<li>Nested item</li>
+<li>Another nested</li>
+</ol>
+</li>
+</ol>
+<p>Unordered (bullets):</p>
+<ul>
+<li>Bullet one</li>
+<li>Bullet two</li>
+</ul>
+<h4 data-shifted id="links">Links</h4>
+<ul>
+<li><a href="https://shen-zhefeng.github.io/about/">Internal page link</a></li>
+<li><a rel="external" href="https://example.com">External link</a></li>
+<li><a href="https://shen-zhefeng.github.io/sample.pdf">PDF download</a></li>
+</ul>
+<p>Use <code>@/</code> for another page and <code>get_url</code> for files in <code>static/</code>. Both work if your site lives in a university subdirectory.</p>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="markdown"><span class="giallo-l"><span>[</span><span style="color: #CE9178;">Internal page link</span><span>](</span><span style="text-decoration: underline;">@/about.md</span><span>)</span></span>
+<span class="giallo-l"><span style="color: #808080;">&lt;</span><span style="color: #569CD6;">a</span><span style="color: #9CDCFE;"> href</span><span>=</span><span style="color: #CE9178;">&quot;{{ get_url(path=&#39;sample.pdf&#39;) }}&quot;</span><span style="color: #808080;">&gt;</span><span>PDF download</span><span style="color: #808080;">&lt;/</span><span style="color: #569CD6;">a</span><span style="color: #808080;">&gt;</span></span></code></pre>
+<hr />
+<h3 data-shifted id="math-katex">Math (KaTeX)</h3>
+<p>Write <code>$...$</code> for inline, <code>$$...$$</code> for display math.<br />
+Escape <code>_</code> as <code>\_</code> inside math (e.g., <code>$\GL\_n$</code>) — Zola's Markdown parser treats bare <code>_</code> as italics.</p>
+<h4 data-shifted id="inline">Inline</h4>
+<p>Inline formulas look like $f$ on $\GL_n(\mathbb{A}_\mathbb{Q})$.</p>
+<h4 data-shifted id="display">Display</h4>
+<p>$$\zeta(s) = \sum_{n=1}^\infty \frac{1}{n^s}$$</p>
+<p>Put a display equation on its own line between <code>$$</code> delimiters. If it is wider than the text, swipe across it or press <strong>Tab</strong> until the equation has an outline, then use <strong>←</strong> and <strong>→</strong>. The surrounding text stays in place.</p>
+<h4 data-shifted id="common-symbols">Common Symbols</h4>
+<table><thead><tr><th>You type</th><th>Result</th></tr></thead><tbody>
+<tr><td><code>\mathbb{Z}, \mathbb{Q}, \mathbb{R}, \mathbb{C}</code></td><td>$\mathbb{Z}, \mathbb{Q}, \mathbb{R}, \mathbb{C}$</td></tr>
+<tr><td><code>\sum, \prod, \int</code></td><td>$\sum, \prod, \int$</td></tr>
+<tr><td><code>\leq, \geq, \cong</code></td><td>$\leq, \geq, \cong$</td></tr>
+<tr><td><code>\alpha, \beta, \Gamma</code></td><td>$\alpha, \beta, \Gamma$</td></tr>
+</tbody></table>
+<hr />
+<h3 data-shifted id="expandable-blocks">Expandable Blocks</h3>
+<h4 data-shifted id="basic-click-to-show-hide">Basic (click to show/hide)</h4>
+<div class="expandable-container">
+<button type="button" class="expandable-trigger" aria-expanded="false" aria-controls="shortcode-expandable-1" onclick="toggleDetails(this)">
+Click for abstract
+</button>
+<div id="shortcode-expandable-1" class="expandable-content" style="display: none;" onclick="closeOnTextClick(event, this)">
+<p>Hidden content with <strong>Markdown</strong> and <a rel="external" href="https://example.com">links</a>.</p>
+<p>A blank line starts a separate paragraph, for example to explain the main result after an introduction.</p>
+</div>
+</div>
+<p>Click ordinary text to close the abstract. Links, nested controls and text selection keep it open. Try the proof inside an abstract on the draft Test page.</p>
+<h4 data-shifted id="no-underline">No underline</h4>
+<div class="expandable-container">
+<button type="button" class="expandable-trigger no-underline" aria-expanded="false" aria-controls="shortcode-expandable-2" onclick="toggleDetails(this)">
+Plain text trigger
+</button>
+<div id="shortcode-expandable-2" class="expandable-content" style="display: none;" onclick="closeOnTextClick(event, this)">
+<p>The trigger link above has no underline.</p>
+</div>
+</div>
+<h4 data-shifted id="with-header-line-above-trigger">With header (line above trigger)</h4>
+<div class="expandable-container">
+<p><strong>Theorem.</strong> Your statement here.</p>
+<button type="button" class="expandable-trigger" aria-expanded="false" aria-controls="shortcode-expandable-3" onclick="toggleDetails(this)">
+Click for theorem
+</button>
+<div id="shortcode-expandable-3" class="expandable-content" style="display: none;" onclick="closeOnTextClick(event, this)">
+<p>Explanation or proof of the theorem.</p>
+</div>
+</div>
+<hr />
+<h3 data-shifted id="details-native-expandable"><code>&lt;details&gt;</code> (native expandable)</h3>
+<p>Use the browser's built-in <code>&lt;details&gt;</code> element — no JavaScript needed.</p>
+<details>
+<summary>Click to expand</summary>
+<p>Hidden content with <strong>Markdown</strong> support.</p>
+</details>
+<hr />
+<h3 data-shifted id="inline-expandable-popover">Inline Expandable (popover)</h3>
+<p>Text with an <span class="inline_expandable-container"><button type="button" class="expandable-trigger inline_expandable-trigger" aria-expanded="false" aria-controls="shortcode-inline-expandable-1" onclick="toggleDetails(this)">inline note</button><template data-inline-popover><div id="shortcode-inline-expandable-1" class="inline_expandable-content" role="region" aria-label="inline note" tabindex="-1" style="display: none;" onclick="closeOnTextClick(event, this)"><p>extra info floating right here.</p>
+</div></template></span> in the middle of a sentence.</p>
+<p>The note supports Markdown, including links and lists. Click the trigger or the note content to close it, or press Escape. Use a block expandable or native <code>&lt;details&gt;</code> when the content should expand in the page layout.</p>
+<hr />
+<h3 data-shifted id="toggle-a-separate-block">Toggle a Separate Block</h3>
+<p><span class="inline-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="quick-reference-note" onclick="toggleBlock(this.getAttribute('aria-controls'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleBlock(this.getAttribute('aria-controls'));}">Show or hide a separate note</span></p>
+<div id="quick-reference-note" style="display: none;">
+<p>This note uses <strong>Markdown</strong> and is controlled by the trigger above. Press Tab to focus the trigger, then Enter or Space to open or close it.</p>
+</div>
+<p>The <code>toggle</code> component takes <code>text</code> for its label and <code>id</code> for the target block. Match the target's HTML <code>id</code>, and use a different target ID for each independent note. See the README for a complete source example.</p>
+<hr />
+<h3 data-shifted id="syntax-highlighting-dark-plus-theme">Syntax Highlighting (<code>dark-plus</code> theme)</h3>
+<h4 data-shifted id="python">Python</h4>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="python"><span class="giallo-l"><span style="color: #569CD6;">def</span><span style="color: #DCDCAA;"> prime_sieve</span><span>(</span><span style="color: #9CDCFE;">n</span><span>:</span><span style="color: #4EC9B0;"> int</span><span>) -&gt; list[</span><span style="color: #4EC9B0;">int</span><span>]:</span></span>
+<span class="giallo-l"><span>    is_prime = [</span><span style="color: #569CD6;">True</span><span>] * (n +</span><span style="color: #B5CEA8;"> 1</span><span>)</span></span>
+<span class="giallo-l"><span>    is_prime[</span><span style="color: #B5CEA8;">0</span><span>] = is_prime[</span><span style="color: #B5CEA8;">1</span><span>] =</span><span style="color: #569CD6;"> False</span></span>
+<span class="giallo-l"><span style="color: #C586C0;">    for</span><span> p</span><span style="color: #C586C0;"> in</span><span style="color: #DCDCAA;"> range</span><span>(</span><span style="color: #B5CEA8;">2</span><span>,</span><span style="color: #4EC9B0;"> int</span><span>(n**</span><span style="color: #B5CEA8;">0.5</span><span>) +</span><span style="color: #B5CEA8;"> 1</span><span>):</span></span>
+<span class="giallo-l"><span style="color: #C586C0;">        if</span><span> is_prime[p]:</span></span>
+<span class="giallo-l"><span style="color: #C586C0;">            for</span><span> m</span><span style="color: #C586C0;"> in</span><span style="color: #DCDCAA;"> range</span><span>(p * p, n +</span><span style="color: #B5CEA8;"> 1</span><span>, p):</span></span>
+<span class="giallo-l"><span>                is_prime[m] =</span><span style="color: #569CD6;"> False</span></span>
+<span class="giallo-l"><span style="color: #C586C0;">    return</span><span> [p</span><span style="color: #C586C0;"> for</span><span> p</span><span style="color: #C586C0;"> in</span><span style="color: #DCDCAA;"> range</span><span>(</span><span style="color: #B5CEA8;">2</span><span>, n +</span><span style="color: #B5CEA8;"> 1</span><span>)</span><span style="color: #C586C0;"> if</span><span> is_prime[p]]</span></span></code></pre><h4 data-shifted id="latex">LaTeX</h4>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="latex"><span class="giallo-l"><span style="color: #C586C0;">\documentclass</span><span>{</span><span style="color: #4EC9B0;">amsart</span><span>}</span></span>
+<span class="giallo-l"><span style="color: #C586C0;">\usepackage</span><span>{</span><span style="color: #4EC9B0;">amsmath, amssymb</span><span>}</span></span>
+<span class="giallo-l"><span style="color: #569CD6;">\newcommand</span><span>{</span><span style="color: #DCDCAA;">\GL</span><span>}{</span><span style="color: #DCDCAA;">\operatorname</span><span>{</span><span style="color: #9CDCFE;">GL</span><span>}}</span></span></code></pre><h4 data-shifted id="bash">Bash</h4>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="shellscript"><span class="giallo-l"><span style="color: #DCDCAA;">zola</span><span style="color: #CE9178;"> serve</span><span style="color: #6A9955;">           # live preview</span></span>
+<span class="giallo-l"><span style="color: #DCDCAA;">zola</span><span style="color: #CE9178;"> build</span><span style="color: #6A9955;">           # production build</span></span>
+<span class="giallo-l"><span style="color: #DCDCAA;">zola</span><span style="color: #CE9178;"> check</span><span style="color: #6A9955;">           # check links</span></span></code></pre><h4 data-shifted id="toml">TOML</h4>
+<pre class="giallo" style="color: #D4D4D4; background-color: #1E1E1E;" ><code data-lang="toml"><span class="giallo-l"><span>[markdown.highlighting]</span></span>
+<span class="giallo-l"><span style="color: #9CDCFE;">theme</span><span> =</span><span style="color: #CE9178;"> &quot;dark-plus&quot;</span></span></code></pre>
+<hr />
+<h3 data-shifted id="tables">Tables</h3>
+<table><thead><tr><th>Header A</th><th>Header B</th></tr></thead><tbody>
+<tr><td>Cell 1</td><td>Cell 2</td></tr>
+<tr><td>Cell 3</td><td>Cell 4</td></tr>
+</tbody></table>
+<p>If a table is wider than the available space, scroll it sideways to see the remaining columns. The surrounding page keeps its normal width.</p>
+<hr />
+<h3 data-shifted id="blockquotes">Blockquotes</h3>
+<blockquote>
+<p>Mathematics is the art of giving the same name to different things.
+— Henri Poincaré</p>
+</blockquote>
+<hr />
+<h3 data-shifted id="native-details-no-javascript">Native <code>&lt;details&gt;</code> (no JavaScript)</h3>
+<h4 data-shifted id="plain-no-extra-class">Plain (no extra class)</h4>
+<details>
+<summary>Click to expand</summary>
+This uses the browser's built-in expand/collapse. No JavaScript.
+</details>
+<h4 data-shifted id="styled-expand-box-class">Styled (<code>expand-box</code> class)</h4>
+<details class="expand-box">
+<summary>Click to expand</summary>
+<div class="expand-content">
+<p>Add <code>class="expand-box"</code> for themed styling (border, +/- icon, themed background).
+Works with <strong>Markdown</strong>, tables, lists, etc.</p>
+<p>This is a separate paragraph with a <a href="https://shen-zhefeng.github.io/research/">research link</a>. The content and its links adapt to the box's background in both themes.</p>
+</div>
+</details>
+<blockquote>
+<p>The <code>expand-box</code> class adapts to light/dark mode using CSS custom properties.
+Use <code>&lt;div class="expand-content"&gt;</code> inside to get the themed content background.
+Leave blank lines around the Markdown body so that formatting is rendered.</p>
+</blockquote>
+<hr />
+<h3 data-shifted id="unicode-symbols-no-latex-needed">Unicode Symbols (no LaTeX needed)</h3>
+<p>For simple symbols, you can use HTML entities or paste directly:</p>
+<p><code>&amp;rarr;</code> → → <code>&amp;le;</code> → ≤ <code>&amp;infin;</code> → ∞<br />
+Subscripts: <code>GL&lt;sub&gt;n&lt;/sub&gt;</code> → GL<sub>n</sub></p>
+
+
+            </div>
+        </main>
+        
+    <nav class="section bottom-menu" aria-label="Site">
+        <hr/>
+        <p>
+            
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/about/">Name</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/research/">Research</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/teaching/">Teaching</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/sample.pdf">CV</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/more/">More</a>
+                    &#183;
+                    
+                
+            
+            <a href="https://shen-zhefeng.github.io/">
+                Start
+            </a>
+        </p>
+    </nav>
+
+        
+    
+        <footer class="section footer">
+            
+            
+            
+                Under construction.
+            
+            
+            Last updated:
+             December 30, 2026
+            
+        </footer>
+    
+
+    </div>
+
+    </body>
+</html>

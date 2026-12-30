@@ -1,0 +1,326 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="chrome=1">
+        <meta name="HandheldFriendly" content="True">
+        <meta name="MobileOptimized" content="320">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="referrer" content="no-referrer">
+        <link id="site-favicon" rel="icon" type="image/x-icon"
+            href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-dark-href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-light-href="https://shen-zhefeng.github.io/faviconwhite.ico">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/fonts.css">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/style.css">
+        
+<script>
+    // Rich note contents live outside paragraphs; the inline trigger stays in its sentence.
+    // Also called before KaTeX renders so formulas inside notes are included.
+    function initializeInlinePopovers() {
+        // Mounting one note may reveal another template inside it.
+        var template;
+        while ((template = document.querySelector('template[data-inline-popover]'))) {
+            document.body.appendChild(template.content);
+            template.remove();
+        }
+    }
+
+    function disclosureTrigger(id) {
+        return Array.from(document.querySelectorAll('button[aria-controls]')).find(function(btn) {
+            return btn.getAttribute('aria-controls') === id;
+        });
+    }
+
+    // Fit a floating note above or below its trigger, keeping both edges on screen.
+    function positionInlinePopover(content, btn) {
+        var rect = btn.getBoundingClientRect();
+        var margin = 16, gap = 6;
+        var viewportWidth = document.documentElement.clientWidth;
+        var viewportHeight = window.innerHeight;
+        if (rect.bottom < 0 || rect.top > viewportHeight) {
+            closeBox(content);
+            return;
+        }
+        content.style.maxHeight = Math.max(32, viewportHeight - 2 * margin) + 'px';
+        var below = Math.max(0, viewportHeight - rect.bottom - gap - margin);
+        var above = Math.max(0, rect.top - gap - margin);
+        var placeAbove = content.getBoundingClientRect().height > below && above > below;
+        content.style.maxHeight = Math.max(32, placeAbove ? above : below) + 'px';
+        var box = content.getBoundingClientRect();
+        var top = placeAbove ? rect.top - gap - box.height : rect.bottom + gap;
+        content.style.top = Math.max(margin, Math.min(top, viewportHeight - box.height - margin)) + 'px';
+        content.style.left = Math.max(margin, Math.min(rect.left, viewportWidth - box.width - margin)) + 'px';
+    }
+
+    // A click can travel from an inner proof all the way to its outer abstract.
+    // Only the innermost box should close, and only on a plain, unselected click.
+    function closeOnTextClick(event, box) {
+        var target = event.target;
+        if (event.defaultPrevented || target.closest('.expandable-content, .inline_expandable-content') !== box) return;
+        var control = target.closest('a, button, input, select, textarea, label, details, summary, audio, video, ' +
+            '[role="button"], [role="link"], [contenteditable], [data-toggle-content], ' +
+            '.table-scroll, pre[tabindex="0"], .katex-display[tabindex="0"]');
+        if (control && box.contains(control)) return;
+        var selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.containsNode(box, true)) return;
+        closeBox(box);
+    }
+
+    // Floating notes live under <body>. Hide them when their triggers disappear.
+    var openNotes = [];
+    function closeNotesIn(container) {
+        container.querySelectorAll('.inline_expandable-trigger[aria-expanded="true"]').forEach(function(btn) {
+            var note = document.getElementById(btn.getAttribute('aria-controls'));
+            if (note) closeBox(note);
+        });
+    }
+
+    function toggleDetails(btn) {
+        var content = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!content) return;
+        if (content.style.display === "none") {
+            if (content.classList.contains('inline_expandable-content')) {
+                // Keep ancestor notes open while reading a note inside them.
+                while (openNotes.length && !openNotes[openNotes.length - 1].contains(btn)) {
+                    closeBox(openNotes[openNotes.length - 1]);
+                }
+                openNotes.push(content);
+            }
+            content.style.display = "block";
+            btn.classList.add("active");
+            btn.setAttribute("aria-expanded", "true");
+            if (content.classList.contains('inline_expandable-content')) {
+                positionInlinePopover(content, btn);
+                // Keyboard scrolling and the next Tab now reach the note's contents.
+                content.focus({ preventScroll: true });
+            }
+        } else {
+            closeBox(content);
+        }
+    }
+
+    function closeBox(box) {
+        closeNotesIn(box);
+        var index = openNotes.indexOf(box);
+        if (index !== -1) openNotes.splice(index, 1);
+        var restoreFocus = box.contains(document.activeElement);
+        box.style.display = "none";
+        var btn = disclosureTrigger(box.id);
+        if (btn) {
+            btn.classList.remove("active");
+            btn.setAttribute("aria-expanded", "false");
+            if (restoreFocus) btn.focus({ preventScroll: true });
+        }
+    }
+
+    // Keep all inline triggers for the same content in sync for screen readers.
+    function updateToggleState(id, expanded) {
+        document.querySelectorAll('.inline-toggle[aria-controls]').forEach(function(btn) {
+            if (btn.getAttribute('aria-controls') === id) {
+                btn.setAttribute('aria-expanded', String(expanded));
+            }
+        });
+    }
+
+    function toggleBlock(id) {
+        var content = document.getElementById(id);
+        if (!content) return;
+        var expanded = window.getComputedStyle(content).display === 'none';
+        if (!expanded) closeNotesIn(content);
+        content.style.display = expanded ? 'block' : 'none';
+        updateToggleState(id, expanded);
+    }
+
+    // A toggle target may start visible or be hidden by CSS rather than inline styles.
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeInlinePopovers();
+        document.querySelectorAll('.inline-toggle[aria-controls]').forEach(function(btn) {
+            var content = document.getElementById(btn.getAttribute('aria-controls'));
+            if (content) {
+                content.setAttribute('data-toggle-content', '');
+                btn.setAttribute('aria-expanded', String(window.getComputedStyle(content).display !== 'none'));
+            }
+        });
+    });
+
+    // Native details may also contain a trigger for a floating note.
+    document.addEventListener('toggle', function(event) {
+        if (event.target.tagName === 'DETAILS' && !event.target.open) closeNotesIn(event.target);
+    }, true);
+
+    // Floating notes follow page scrolling and resizing. Escape closes one level.
+    function repositionInlinePopovers() {
+        openNotes.slice().forEach(function(content) {
+            var btn = disclosureTrigger(content.id);
+            if (btn && btn.getClientRects().length) positionInlinePopover(content, btn);
+            else closeBox(content);
+        });
+    }
+    window.addEventListener('resize', repositionInlinePopovers);
+    window.addEventListener('scroll', repositionInlinePopovers, { passive: true });
+    document.addEventListener('keydown', function(event) {
+        if (event.key !== 'Escape' || !openNotes.length) return;
+        var content = openNotes[openNotes.length - 1];
+        closeBox(content);
+        var btn = disclosureTrigger(content.id);
+        if (btn) btn.focus({ preventScroll: true });
+    });
+</script>
+
+<link rel="stylesheet" href="https://shen-zhefeng.github.io/katex/katex.min.css">
+<script defer src="https://shen-zhefeng.github.io/katex/katex.min.js"></script>
+<script defer src="https://shen-zhefeng.github.io/katex/contrib/auto-render.min.js"
+    onload="initializeInlinePopovers();renderMathInElement(document.body,{delimiters:[
+      {left:'$$',right:'$$',display:true},
+      {left:'$',right:'$',display:false}
+    ],macros:{'\\GL':'\\operatorname{GL}'}});"></script>
+
+<script defer src="https://shen-zhefeng.github.io/js/content-scroll.js"></script>
+
+
+        <title>
+    About
+</title>
+
+            
+        
+        <style>
+            :root, body { transition: background-color 0.3s ease, color 0.3s ease; }
+        </style>
+        
+        
+        
+        <script>
+            // Restore manual overrides only while the gesture is enabled.
+            // Otherwise a previous visit's light override could defeat always_dark.
+            (function() {
+                var saved = localStorage.getItem('color-scheme');
+                if (saved === 'light') document.documentElement.classList.add('light-mode');
+                if (saved === 'dark') document.documentElement.classList.add('dark-mode');
+            })();
+        </script>
+        
+        <script>
+            // Match the favicon to the site's effective appearance, including saved choices.
+            (function() {
+                var favicon = document.getElementById('site-favicon');
+                var systemLight = window.matchMedia('(prefers-color-scheme: light)');
+                function updateSiteFavicon() {
+                    var html = document.documentElement;
+                    var light = html.classList.contains('light-mode') ||
+                        (!html.classList.contains('dark-mode') &&
+                         !html.classList.contains('always-dark') && systemLight.matches);
+                    var href = light ? favicon.dataset.lightHref : favicon.dataset.darkHref;
+                    if (favicon.href !== href) favicon.href = href;
+                }
+                window.updateSiteFavicon = updateSiteFavicon;
+                updateSiteFavicon();
+                systemLight.addEventListener('change', updateSiteFavicon);
+            })();
+        </script>
+        
+    </head>
+    <body>
+        
+    <div class="wrap">
+        <main>
+            <header class="section" id="title">
+                <h1>
+    About
+</h1>
+                
+    
+    <nav class="lang-links" aria-label="Languages">
+        
+            
+                
+                
+                
+                    
+                        
+                    
+                    <a href="https://shen-zhefeng.github.io/cn/about/">中文</a><span class="lang-sep"> | </span>
+                
+            
+        
+    </nav>
+    
+
+            </header>
+            <div class="section" id="sections">
+                
+            </div>
+            <div class="section" id="content">
+                
+    
+        
+        
+        
+        <hr/>
+    
+    <p>This site is a personal website template, built with a modified <a rel="external" href="https://github.com/janbaudisch/zola-sam">zola-sam</a> theme (a Zola port of <a rel="external" href="https://github.com/victoriadrake/hugo-theme-sam">hugo-theme-sam</a>). Source code: <a rel="external" href="https://github.com/shen-zhefeng/shen-zhefeng.github.io">GitHub</a>.</p>
+<p>Developed using <a rel="external" href="https://opencode.ai/">OpenCode</a> with <a rel="external" href="https://www.deepseek.com/">DeepSeek</a> models and <a rel="external" href="https://openai.com/codex/">Codex</a> with <a rel="external" href="https://chatgpt.com/">GPT</a> models.</p>
+
+
+            </div>
+        </main>
+        
+    <nav class="section bottom-menu" aria-label="Site">
+        <hr/>
+        <p>
+            
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/about/">Name</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/research/">Research</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/teaching/">Teaching</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/sample.pdf">CV</a>
+                    &#183;
+                    
+                
+                    
+                    <a href="https://shen-zhefeng.github.io/more/">More</a>
+                    &#183;
+                    
+                
+            
+            <a href="https://shen-zhefeng.github.io/">
+                Start
+            </a>
+        </p>
+    </nav>
+
+        
+    
+        <footer class="section footer">
+            
+            
+            
+                Under construction.
+            
+            
+            Last updated:
+             December 30, 2026
+            
+        </footer>
+    
+
+    </div>
+
+    </body>
+</html>

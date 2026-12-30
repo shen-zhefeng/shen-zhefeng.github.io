@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="chrome=1">
+        <meta name="HandheldFriendly" content="True">
+        <meta name="MobileOptimized" content="320">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="referrer" content="no-referrer">
+        <link id="site-favicon" rel="icon" type="image/x-icon"
+            href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-dark-href="https://shen-zhefeng.github.io/faviconblack.ico"
+            data-light-href="https://shen-zhefeng.github.io/faviconwhite.ico">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/fonts.css">
+        <link rel="stylesheet" href="https://shen-zhefeng.github.io/style.css">
+        
+            
+        
+
+        <title>Prototype Sam</title>
+
+            
+        
+        <style>
+            :root, body { transition: background-color 0.3s ease, color 0.3s ease; }
+        </style>
+        
+        
+        
+        <script>
+            // Restore manual overrides only while the gesture is enabled.
+            // Otherwise a previous visit's light override could defeat always_dark.
+            (function() {
+                var saved = localStorage.getItem('color-scheme');
+                if (saved === 'light') document.documentElement.classList.add('light-mode');
+                if (saved === 'dark') document.documentElement.classList.add('dark-mode');
+            })();
+        </script>
+        
+        <script>
+            // Match the favicon to the site's effective appearance, including saved choices.
+            (function() {
+                var favicon = document.getElementById('site-favicon');
+                var systemLight = window.matchMedia('(prefers-color-scheme: light)');
+                function updateSiteFavicon() {
+                    var html = document.documentElement;
+                    var light = html.classList.contains('light-mode') ||
+                        (!html.classList.contains('dark-mode') &&
+                         !html.classList.contains('always-dark') && systemLight.matches);
+                    var href = light ? favicon.dataset.lightHref : favicon.dataset.darkHref;
+                    if (favicon.href !== href) favicon.href = href;
+                }
+                window.updateSiteFavicon = updateSiteFavicon;
+                updateSiteFavicon();
+                systemLight.addEventListener('change', updateSiteFavicon);
+            })();
+        </script>
+        
+    </head>
+    <body>
+        
+            <main class="section" id="splash">
+                <h1 class="visually-hidden">Prototype Sam</h1>
+                
+                <nav class="splash-menu" aria-label="Site">
+                    
+                        
+                            
+                            <div class="big-link">
+                                <a href="https://shen-zhefeng.github.io/about/">
+                                    Name
+                                </a>
+                            </div>
+                            
+                        
+                            
+                            <div class="big-link">
+                                <a href="https://shen-zhefeng.github.io/research/">
+                                    Research
+                                </a>
+                            </div>
+                            
+                        
+                            
+                            <div class="big-link">
+                                <a href="https://shen-zhefeng.github.io/teaching/">
+                                    Teaching
+                                </a>
+                            </div>
+                            
+                        
+                            
+                            <div class="big-link">
+                                <a href="https://shen-zhefeng.github.io/sample.pdf">
+                                    CV
+                                </a>
+                            </div>
+                            
+                        
+                            
+                            <div class="big-link">
+                                <a href="https://shen-zhefeng.github.io/more/">
+                                    More
+                                </a>
+                            </div>
+                            
+                        
+                    
+                </nav>
+            </main>
+            
+            <script>
+                // 3-click easter egg — toggle light/dark mode (splash page only)
+                (function() {
+                    var clicks = 0, timer = null;
+                    document.addEventListener('click', function(e) {
+                        if (e.target.tagName === 'A' || e.target.tagName === 'BUTTON' ||
+                            e.target.tagName === 'SUMMARY' || e.target.tagName === 'INPUT') return;
+                        clicks++;
+                        clearTimeout(timer);
+                        if (clicks >= 3) {
+                            // Clear text selected by the browser during the triple-click gesture.
+                            var selection = window.getSelection();
+                            if (selection) selection.removeAllRanges();
+                            var html = document.documentElement;
+                            if (html.classList.contains('light-mode')) {
+                                html.classList.remove('light-mode');
+                                html.classList.add('dark-mode');
+                                localStorage.setItem('color-scheme', 'dark');
+                            } else if (html.classList.contains('dark-mode')) {
+                                html.classList.remove('dark-mode');
+                                localStorage.removeItem('color-scheme');
+                            } else {
+                                html.classList.add('light-mode');
+                                localStorage.setItem('color-scheme', 'light');
+                            }
+                            window.updateSiteFavicon();
+                            clicks = 0;
+                        }
+                        timer = setTimeout(function() { clicks = 0; }, 1500);
+                    });
+                })();
+            </script>
+            
+        
+    </body>
+</html>
