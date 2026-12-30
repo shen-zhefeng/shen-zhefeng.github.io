@@ -7,7 +7,7 @@ multilingual = true
 # 論文
 
 {% <expandable id="shortcode-expandable-1" trigger="論文タイトル（年）"> %}
-**要旨。** ここに論文の要旨を記入してください。[arXiv:xxxx.xxxxx](https://arxiv.org) または [PDF](/sample.pdf) へのリンクを追加できます。
+**要旨。** ここに論文の要旨を記入してください。[arXiv:xxxx.xxxxx](https://arxiv.org) または <a href="{{ get_url(path='sample.pdf') }}">PDF</a> へのリンクを追加できます。
 {% </expandable> %}
 
 {% <expandable id="shortcode-expandable-2" trigger="定理を含む論文" header="**主定理。** ここに定理の内容を記入してください。"> %}

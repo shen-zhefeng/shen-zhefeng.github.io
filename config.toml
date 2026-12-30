@@ -1,10 +1,6 @@
 # The URL the site will be built for
 base_url = "https://shen-zhefeng.github.io/"
 title = "Prototype Sam"
-taxonomies = [
-    { name = "tags", rss = true },
-    { name = "authors", rss = true }
-]
 hard_link_static = true
 default_language = "en"
 
@@ -97,8 +93,9 @@ sam_bottom_menu = true
 # true hides Teaching from the homepage and bottom menus; false shows it.
 # This only changes navigation: the pages still build and work via direct URLs.
 # To exclude them from the build too, add draft = true to content/teaching.md,
-# each course page, and content/teaching/_index.cn.md. Keep the English
-# content/teaching/_index.md non-draft (see README's Teaching Toggle section).
+# every teaching.<language>.md translation, all courses and their translations,
+# and content/teaching/_index.cn.md. Keep content/teaching/_index.md non-draft.
+# See Teaching Toggle in README.md for preview and verification steps.
 hide_teaching = false
 # google_analytics = "G-XXXXXXXXXX"    # Uncomment and set your tracking ID to enable
 

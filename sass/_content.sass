@@ -1,7 +1,7 @@
 // ═══ Content area — the main body of every content page ═══
 
 // Controls: spacing and line height; use normal letter spacing for content links and toggles
-// Contains styles for headings, paragraphs, code blocks,
+// Contains styles for headings, paragraphs, display math, code blocks,
 // blockquotes, tables, images, and lists within the content area
 #content
     // Keep space below the content without adding a gap above its first divider
@@ -12,10 +12,15 @@
     > div
         width: 100%
         margin-bottom: 1em
+    // Let these flex items fit the text column even when an equation is wider.
+    > p, > ol, > ul, > details
+        min-width: 0
+        max-width: 100%
     // Content headings — left-aligned with the same 16px vertical margin
-    & h1,h2,h3,h4
+    & h1,h2,h3,h4,h5[data-shifted]
         margin: 1rem 0
         text-align: left
+        overflow-wrap: anywhere
     // Content paragraphs — separate blocks with spacing; muted text never fades child links
     & p
         margin-bottom: 1em
@@ -45,6 +50,9 @@
         padding: 0.1rem
         border-radius: 3px
         border: 1px solid var(--surface-links)
+    // Let long file paths wrap on phones. Code blocks keep their original lines.
+    & code:not(pre code)
+        overflow-wrap: anywhere
     // Images — full width, centered, with generous margin
     & img
         width: 100%
@@ -107,6 +115,23 @@
 #content li li li, .inline_expandable-content li li li
     font-size: 0.875rem
 
+// Scroll only wide display equations. Floating notes live outside #content.
+#content .katex-display, .inline_expandable-content .katex-display
+    max-width: 100%
+    overflow-x: auto
+    // Keep half of KaTeX's 1em gap inside the scroll area for tall symbols.
+    padding-block: 0.5em
+    margin-block: 0.5em
+    // Show which equation will scroll when the reader presses an arrow key.
+    &:focus-visible
+        outline: 2px solid var(--surface-links)
+        outline-offset: 2px
+
+// An inset outline identifies a wide code sample during keyboard scrolling.
+#content pre:focus-visible, .inline_expandable-content pre:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: -2px
+
 // Tables keep native table layout in pages and in notes mounted outside the page content
 #content table, .inline_expandable-content table
     width: 100%
@@ -149,23 +174,6 @@
     min-width: 3ch
     text-align: right
     opacity: 0.8
-
-// Tag badges container — horizontal row of tag labels
-.tag-container
-    display: flex
-    flex-direction: row
-    justify-content: flex-start
-    align-items: center
-
-// Individual tag badge — transparent background, positioned normally
-.tag
-    background-color: transparent
-    position: relative
-    bottom: 0
-    // Tag badges — small, muted text without fading their links
-    padding: 0.25em 0em
-    margin-right: 0.5em
-    color: var(--surface-text)
 
 // ═══ Grid layout — for image galleries ═══
 

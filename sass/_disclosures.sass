@@ -88,9 +88,10 @@
   > :last-child
     margin-bottom: 0
 
-  // Wide formulas, code samples, and images stay within the floating note
-  pre, .katex-display
+  // Wide code samples scroll inside the note. Display math uses _content.sass.
+  pre
     overflow-x: auto
+  // Images stay within the note's edges.
   img
     max-width: 100%
 
@@ -137,7 +138,7 @@ details.expand-box
   min-width: 0
 
   // The clickable summary bar — acts as the trigger
-  summary
+  > summary
     padding: 10px 15px
     font-weight: bold
     cursor: pointer
@@ -162,7 +163,7 @@ details.expand-box
       display: none
 
   // Minus icon when the box is expanded (open state)
-  &[open] summary::after
+  &[open] > summary::after
     content: '-'
 
   // The content area inside the expanded box

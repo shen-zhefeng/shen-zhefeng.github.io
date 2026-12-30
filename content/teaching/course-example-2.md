@@ -20,8 +20,8 @@ path = "/teaching/course-example-2"
 
 | Week | Topic | Materials |
 |---|---|---|
-| 1 | Vector Spaces | [Notes](/sample.pdf) |
-| 2 | Linear Transformations | [Notes](/sample.pdf) |
+| 1 | Vector Spaces | <a href="{{ get_url(path='sample.pdf') }}">Notes</a> |
+| 2 | Linear Transformations | <a href="{{ get_url(path='sample.pdf') }}">Notes</a> |
 | 3 | Eigenvalues and Eigenvectors | — |
 
 ## Homework

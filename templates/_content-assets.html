@@ -1,0 +1,11 @@
+{# Mount rich notes before rendering their math. Menu-only homepages skip these assets. #}
+{% include "_disclosures.js.html" %}
+<link rel="stylesheet" href="{{ get_url(path='katex/katex.min.css') }}">
+<script defer src="{{ get_url(path='katex/katex.min.js') }}"></script>
+<script defer src="{{ get_url(path='katex/contrib/auto-render.min.js') }}"
+    onload="initializeInlinePopovers();renderMathInElement(document.body,{delimiters:[
+      {left:'$$',right:'$$',display:true},
+      {left:'$',right:'$',display:false}
+    ],macros:{'\\GL':'\\operatorname{GL}'}});"></script>
+{# KaTeX creates the display elements before we check which ones need keyboard access. #}
+<script defer src="{{ get_url(path='js/content-scroll.js') }}"></script>

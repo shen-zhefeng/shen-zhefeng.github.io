@@ -7,7 +7,7 @@ multilingual = true
 # 论文
 
 {% <expandable id="shortcode-expandable-1" trigger="论文题目（年份）"> %}
-**摘要。** 在这里填写论文摘要。提供 [arXiv:xxxx.xxxxx](https://arxiv.org) 或 [PDF](/sample.pdf) 链接。
+**摘要。** 在这里填写论文摘要。提供 [arXiv:xxxx.xxxxx](https://arxiv.org) 或 <a href="{{ get_url(path='sample.pdf') }}">PDF</a> 链接。
 {% </expandable> %}
 
 {% <expandable id="shortcode-expandable-2" trigger="包含定理的论文" header="**主要定理。** 在这里填写定理陈述。"> %}

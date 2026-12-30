@@ -35,6 +35,19 @@
     width: 45%
     @media screen and (max-width: 736px)
         width: 90%
+    // Let long menu labels wrap inside the home column.
+    > nav
+        max-width: 100%
+        overflow-wrap: anywhere
+
+// Give the menu-only homepage an accessible title without moving the links.
+.visually-hidden
+    position: absolute
+    width: 1px
+    height: 1px
+    overflow: hidden
+    clip-path: inset(50%)
+    white-space: nowrap
 
 // Big link items on the splash page (e.g., "Name", "Research", "Teaching")
 // Large font (3rem), lightweight, generous spacing between items
@@ -57,6 +70,12 @@
     font-size: 2rem
     font-weight: 400
     line-height: 3rem
+    // A real heading keeps the old title's size, spacing and alignment.
+    h1
+        margin: 0
+        font: inherit
+        text-align: left
+        overflow-wrap: anywhere
 
 // ═══ Bottom menu — navigation bar at the bottom of content pages ═══
 

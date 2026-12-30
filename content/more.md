@@ -53,9 +53,18 @@ Unordered (bullets):
 
 ### Links
 
-- [Internal page link](/about)
+- [Internal page link](@/about.md)
 - [External link](https://example.com)
-- [PDF download](/sample.pdf)
+- <a href="{{ get_url(path='sample.pdf') }}">PDF download</a>
+
+Use `@/` for another page and `get_url` for files in `static/`. Both work if your site lives in a university subdirectory.
+
+{% raw %}
+```markdown
+[Internal page link](@/about.md)
+<a href="{{ get_url(path='sample.pdf') }}">PDF download</a>
+```
+{% endraw %}
 
 ---
 
@@ -68,7 +77,10 @@ Escape `_` as `\_` inside math (e.g., `$\GL\_n$`) — Zola's Markdown parser tre
 Inline formulas look like $f$ on $\GL\_n(\mathbb{A}\_\mathbb{Q})$.
 
 ### Display
-$$\zeta(s) = \sum_{n=1}^\infty \frac{1}{n^s}$$
+
+$$\zeta(s) = \sum\_{n=1}^\infty \frac{1}{n^s}$$
+
+Put a display equation on its own line between `$$` delimiters. If it is wider than the text, swipe across it or press **Tab** until the equation has an outline, then use **←** and **→**. The surrounding text stays in place.
 
 ### Common Symbols
 
@@ -89,6 +101,8 @@ Hidden content with **Markdown** and [links](https://example.com).
 
 A blank line starts a separate paragraph, for example to explain the main result after an introduction.
 {% </expandable> %}
+
+Click ordinary text to close the abstract. Links, nested controls and text selection keep it open. Try the proof inside an abstract on the draft Test page.
 
 ### No underline
 {% <expandable id="shortcode-expandable-2" trigger="Plain text trigger" underline={false}> %}

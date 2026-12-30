@@ -7,7 +7,7 @@ multilingual = true
 # Publications
 
 {% <expandable id="shortcode-expandable-1" trigger="Paper Title (Year)"> %}
-**Abstract.** Your abstract here. Link to [arXiv:xxxx.xxxxx](https://arxiv.org) or [PDF](/sample.pdf).
+**Abstract.** Your abstract here. Link to [arXiv:xxxx.xxxxx](https://arxiv.org) or <a href="{{ get_url(path='sample.pdf') }}">PDF</a>.
 {% </expandable> %}
 
 {% <expandable id="shortcode-expandable-2" trigger="Paper with a Theorem" header="**Main Theorem.** Your statement here."> %}

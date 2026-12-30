@@ -2,10 +2,12 @@
     // Rich note contents live outside paragraphs; the inline trigger stays in its sentence.
     // Also called before KaTeX renders so formulas inside notes are included.
     function initializeInlinePopovers() {
-        document.querySelectorAll('template[data-inline-popover]').forEach(function(template) {
+        // Mounting one note may reveal another template inside it.
+        var template;
+        while ((template = document.querySelector('template[data-inline-popover]'))) {
             document.body.appendChild(template.content);
             template.remove();
-        });
+        }
     }
 
     function disclosureTrigger(id) {
@@ -35,12 +37,39 @@
         content.style.left = Math.max(margin, Math.min(rect.left, viewportWidth - box.width - margin)) + 'px';
     }
 
+    // A click can travel from an inner proof all the way to its outer abstract.
+    // Only the innermost box should close, and only on a plain, unselected click.
+    function closeOnTextClick(event, box) {
+        var target = event.target;
+        if (event.defaultPrevented || target.closest('.expandable-content, .inline_expandable-content') !== box) return;
+        var control = target.closest('a, button, input, select, textarea, label, details, summary, audio, video, ' +
+            '[role="button"], [role="link"], [contenteditable], [data-toggle-content], ' +
+            '.table-scroll, pre[tabindex="0"], .katex-display[tabindex="0"]');
+        if (control && box.contains(control)) return;
+        var selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.containsNode(box, true)) return;
+        closeBox(box);
+    }
+
+    // Floating notes live under <body>. Hide them when their triggers disappear.
+    var openNotes = [];
+    function closeNotesIn(container) {
+        container.querySelectorAll('.inline_expandable-trigger[aria-expanded="true"]').forEach(function(btn) {
+            var note = document.getElementById(btn.getAttribute('aria-controls'));
+            if (note) closeBox(note);
+        });
+    }
+
     function toggleDetails(btn) {
         var content = document.getElementById(btn.getAttribute('aria-controls'));
         if (!content) return;
         if (content.style.display === "none") {
             if (content.classList.contains('inline_expandable-content')) {
-                document.querySelectorAll('.inline_expandable-content').forEach(closeBox);
+                // Keep ancestor notes open while reading a note inside them.
+                while (openNotes.length && !openNotes[openNotes.length - 1].contains(btn)) {
+                    closeBox(openNotes[openNotes.length - 1]);
+                }
+                openNotes.push(content);
             }
             content.style.display = "block";
             btn.classList.add("active");
@@ -56,6 +85,9 @@
     }
 
     function closeBox(box) {
+        closeNotesIn(box);
+        var index = openNotes.indexOf(box);
+        if (index !== -1) openNotes.splice(index, 1);
         var restoreFocus = box.contains(document.activeElement);
         box.style.display = "none";
         var btn = disclosureTrigger(box.id);
@@ -79,6 +111,7 @@
         var content = document.getElementById(id);
         if (!content) return;
         var expanded = window.getComputedStyle(content).display === 'none';
+        if (!expanded) closeNotesIn(content);
         content.style.display = expanded ? 'block' : 'none';
         updateToggleState(id, expanded);
     }
@@ -89,30 +122,32 @@
         document.querySelectorAll('.inline-toggle[aria-controls]').forEach(function(btn) {
             var content = document.getElementById(btn.getAttribute('aria-controls'));
             if (content) {
+                content.setAttribute('data-toggle-content', '');
                 btn.setAttribute('aria-expanded', String(window.getComputedStyle(content).display !== 'none'));
             }
         });
     });
 
-    // Floating notes follow page scrolling and resizing; Escape returns to their trigger.
+    // Native details may also contain a trigger for a floating note.
+    document.addEventListener('toggle', function(event) {
+        if (event.target.tagName === 'DETAILS' && !event.target.open) closeNotesIn(event.target);
+    }, true);
+
+    // Floating notes follow page scrolling and resizing. Escape closes one level.
     function repositionInlinePopovers() {
-        document.querySelectorAll('.inline_expandable-content').forEach(function(content) {
-            if (content.style.display !== 'none') {
-                var btn = disclosureTrigger(content.id);
-                if (btn) positionInlinePopover(content, btn);
-            }
+        openNotes.slice().forEach(function(content) {
+            var btn = disclosureTrigger(content.id);
+            if (btn && btn.getClientRects().length) positionInlinePopover(content, btn);
+            else closeBox(content);
         });
     }
     window.addEventListener('resize', repositionInlinePopovers);
     window.addEventListener('scroll', repositionInlinePopovers, { passive: true });
     document.addEventListener('keydown', function(event) {
-        if (event.key !== 'Escape') return;
-        document.querySelectorAll('.inline_expandable-content').forEach(function(content) {
-            if (content.style.display !== 'none') {
-                closeBox(content);
-                var btn = disclosureTrigger(content.id);
-                if (btn) btn.focus();
-            }
-        });
+        if (event.key !== 'Escape' || !openNotes.length) return;
+        var content = openNotes[openNotes.length - 1];
+        closeBox(content);
+        var btn = disclosureTrigger(content.id);
+        if (btn) btn.focus({ preventScroll: true });
     });
 </script>

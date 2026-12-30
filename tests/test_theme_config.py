@@ -12,13 +12,11 @@ from itertools import product
 from pathlib import Path
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-
-ROOT = Path(__file__).resolve().parents[1]
+from fixture_site import sample_site
 
 
 class ThemePage(HTMLParser):
@@ -86,9 +84,8 @@ class ThemeConfigTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="zola-theme-config-")
         self.addCleanup(self.temp.cleanup)
         self.site = Path(self.temp.name)
-        for name in ("content", "templates", "sass", "static"):
-            shutil.copytree(ROOT / name, self.site / name)
-        self.config = (ROOT / "config.toml").read_text()
+        sample_site(self.site)
+        self.config = (self.site / "config.toml").read_text()
         self.output = self.site / "build"
 
     def build(self, always_dark, triple_click, style):

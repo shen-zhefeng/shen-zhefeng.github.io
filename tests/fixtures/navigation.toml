@@ -1,0 +1,46 @@
+# These menu settings belong to a temporary test site. The site owner's name,
+# translations and choice of pages in the real config.toml can change freely.
+base_url = "https://example.test/portfolio/"
+default_language = "en"
+
+[translations]
+home = "Start"
+menu_name = "Name"
+menu_research = "Research"
+menu_teaching = "Teaching"
+menu_more = "More"
+lang_en = "English"
+lang_cn = "中文"
+lang_ja = "日本語"
+
+[languages.cn.translations]
+home = "主页"
+menu_name = "姓名"
+menu_research = "研究"
+menu_teaching = "教学"
+menu_more = "更多"
+lang_en = "English"
+lang_cn = "中文"
+lang_ja = "日本語"
+
+[languages.ja.translations]
+home = "ホーム"
+menu_name = "名前"
+menu_research = "研究"
+menu_teaching = "教育"
+menu_more = "もっと"
+lang_en = "English"
+lang_cn = "中文"
+lang_ja = "日本語"
+
+[extra]
+sam_menu = [
+    { text = "Name", translation_key = "menu_name", page = "about.md", link = "/about" },
+    { text = "Research", translation_key = "menu_research", page = "research.md", link = "/research" },
+    { text = "Teaching", translation_key = "menu_teaching", page = "teaching.md", link = "/teaching" },
+    { text = "CV", link = "/sample.pdf" },
+    { text = "More", translation_key = "menu_more", page = "more.md", link = "/more" }
+]
+
+sam_bottom_menu = true
+hide_teaching = false

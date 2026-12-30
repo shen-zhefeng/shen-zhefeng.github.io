@@ -11,22 +11,23 @@ draft_output="$draft_directory/public"
 trap 'rm -rf "$draft_directory"' EXIT
 
 echo "=== 1/5 Building production site ==="
+unset SAM_CHECK_DRAFTS
 zola build
 echo "  ✓"
 
-echo "=== 2/5 Building drafts separately ==="
-zola build --drafts --output-dir "$draft_output"
+# A nested preview also catches links that accidentally point at the host root.
+echo "=== 2/5 Building drafts under a temporary university-style URL ==="
+preview_url="https://example.test/people/demo/"
+SAM_CHECK_DRAFTS=1 zola build --drafts --base-url "$preview_url" --output-dir "$draft_output"
 echo "  ✓"
 
 echo "=== 3/5 Verifying production and draft pages ==="
-for page in about research teaching; do
-    [ -f "public/$page/index.html" ] || { echo "  ✗ Missing: $page"; exit 1; }
-done
-for lang in cn ja; do
-    [ -f "public/$lang/about/index.html" ] || { echo "  ✗ Missing: $lang/about"; exit 1; }
-done
 [ ! -e "public/test" ] || { echo "  ✗ Draft test page found in production output"; exit 1; }
 [ -f "$draft_output/test/index.html" ] || { echo "  ✗ Missing draft test page"; exit 1; }
+# Check the actual menu destinations (including a renamed CV), HTML and sitemap.
+python3 -B tests/check_output.py public
+# Match Zola's preview paths to production, even for translated or renamed pages.
+python3 -B tests/check_output.py "$draft_output" --base-url "$preview_url" --production public
 echo "  ✓"
 
 # Discover every suite so newly merged navigation/theme tests also run in CI.
@@ -36,6 +37,8 @@ echo "  ✓"
 
 echo "=== 5/5 Checking internal and external links ==="
 zola check
+# Zola's source check can miss URLs inside rendered components and HTML.
+python3 -B tests/check_external.py public "$draft_output/index.html"
 echo "  ✓"
 
 echo "=== All tests passed ==="
